@@ -1,0 +1,5 @@
+fastapi           # backend API framework
+uvicorn[standard] # server that runs FastAPI
+pandas            # data cleaning/scripts
+python-dotenv     # read .env files later
+anthropic         # Claude API later
