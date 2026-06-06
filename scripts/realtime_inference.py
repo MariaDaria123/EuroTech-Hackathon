@@ -43,14 +43,16 @@ sys.path.insert(0, str(SCRIPT_DIR))
 # Reuse the exact training-time feature pipeline + model definition.
 from train_ae_forecast_pipeline import (  # noqa: E402
     prepare_from_frame,
+    build_feature_cols,
     pressure_state,
     SequenceRegressor,
     STATE_LABELS,
+    GRID_FREQ,
     horizon_label,
     safe_name,
 )
 from get_ae_english_after_oct14 import (  # noqa: E402
-    list_versions,
+    list_versions_chunked,
     download_snapshot,
     flatten_snapshot,
     today_yyyymmdd,
@@ -86,7 +88,7 @@ def fetch_recent_archive(n_snapshots: int, timeout: int, workers: int) -> List[d
     # Look back a couple of days to be safe around midnight / gaps.
     start_dt = datetime.now() - pd.Timedelta(days=2)
     start = start_dt.strftime("%Y%m%d")
-    versions = list_versions(session, start, end, timeout)
+    versions = list_versions_chunked(session, start, end, timeout)
     if not versions:
         return []
     versions = versions[-n_snapshots:]
@@ -106,13 +108,20 @@ def fetch_recent_archive(n_snapshots: int, timeout: int, workers: int) -> List[d
     return rows
 
 
-def build_recent_frame(target: str, n_snapshots: int, timeout: int, workers: int):
-    """Combine recent archive tail + the current live snapshot into one raw frame."""
+def build_recent_frame(target: str, n_snapshots: int, timeout: int, workers: int, live_csv: str | None = None):
+    """Combine recent archive tail + accumulated live buffer (optional) + the
+    current live snapshot into one raw frame."""
     archive_rows = fetch_recent_archive(n_snapshots, timeout, workers)
     live_rows = fetch_live_snapshot(timeout=timeout)
     live_update = live_rows[0].get("source_update_time") if live_rows else None
 
-    combined = [{k: r.get(k) for k in RAW_COLS} for r in (archive_rows + live_rows)]
+    buffer_rows: List[dict] = []
+    if live_csv and Path(live_csv).exists():
+        buf = pd.read_csv(live_csv)
+        buffer_rows = buf.to_dict("records")
+        print(f"  loaded {len(buffer_rows)} rows from live buffer {live_csv}", file=sys.stderr)
+
+    combined = [{k: r.get(k) for k in RAW_COLS} for r in (archive_rows + buffer_rows + live_rows)]
     raw = pd.DataFrame(combined, columns=RAW_COLS)
     raw = raw.dropna(subset=["source_update_time", "hospital"])
     # Dedup identical (time, hospital), preferring the live snapshot (later in list).
@@ -200,12 +209,28 @@ def predict_window(model, ck, window_df: pd.DataFrame, hosp_idx: int, device) ->
     return ps * ck["target_scaler_scale"] + ck["target_scaler_mean"]
 
 
-def latest_window(g: pd.DataFrame, lookback: int) -> pd.DataFrame | None:
-    """Last `lookback` valid grid rows for a hospital (most recent window)."""
-    gv = g[g["valid"]].sort_values("timestamp")
-    if len(gv) < lookback:
-        return None
-    return gv.tail(lookback)
+def latest_window(g: pd.DataFrame, lookback: int, feature_cols: list) -> pd.DataFrame | None:
+    """Most recent CONTIGUOUS, finite, valid window of length `lookback`.
+
+    The public archive lags the live feed by ~a day, so the single live snapshot
+    can sit far after the last archived point. Naively taking the last N valid
+    rows then spans that gap and yields NaN lags/rolling features. We instead walk
+    back from the newest row while each step is valid, 15 min apart, and has all
+    features finite -- so we forecast from real contiguous history."""
+    g = g.sort_values("timestamp").reset_index(drop=True)
+    ts = g["timestamp"].to_numpy()
+    valid = g["valid"].to_numpy(dtype=bool)
+    finite = np.isfinite(g[feature_cols].to_numpy(dtype=np.float64)).all(axis=1)
+    ok = valid & finite
+    step = pd.Timedelta(GRID_FREQ)
+    for end in range(len(g) - 1, lookback - 2, -1):
+        start = end - lookback + 1
+        if not ok[start:end + 1].all():
+            continue
+        gaps = pd.to_datetime(ts[start:end + 1])
+        if all((gaps[i] - gaps[i - 1]) == step for i in range(1, len(gaps))):
+            return g.iloc[start:end + 1]
+    return None
 
 
 def run_once(args, device) -> dict:
@@ -229,7 +254,7 @@ def run_once(args, device) -> dict:
 
     need = lookback + 16  # window + headroom for 3h rolling / lags
     n_fetch = max(args.snapshots, need)
-    prepared, live_update, n_arch, n_live = build_recent_frame(target, n_fetch, args.timeout, args.workers)
+    prepared, live_update, n_arch, n_live = build_recent_frame(target, n_fetch, args.timeout, args.workers, args.live_csv)
     print(f"Fetched {n_arch} archive rows + {n_live} live rows; live update={live_update}", file=sys.stderr)
 
     baselines_path = models_dir / "seasonal_baselines.json"
@@ -247,21 +272,28 @@ def run_once(args, device) -> dict:
             cache[path] = load_checkpoint(path, device)
         return cache[path]
 
+    feat_cols = build_feature_cols(prepared, target)
+    live_ts = pd.to_datetime(live_update, errors="coerce", dayfirst=True)
+
     hospitals = sorted(prepared["hospital"].unique())
     out_hospitals = []
     flat_rows = []
 
     for hospital in hospitals:
         g = prepared[prepared["hospital"] == hospital]
-        window = latest_window(g, lookback)
+        window = latest_window(g, lookback, feat_cols)
         if window is None:
             print(f"  {hospital}: insufficient recent data, skipping.", file=sys.stderr)
             continue
 
         last_row = window.iloc[-1]
+        anchor_ts = pd.Timestamp(last_row["timestamp"])
         current_val = float(last_row[target])
         current_state = STATE_LABELS[int(pressure_state(np.array([current_val]))[0])]
-        as_of = pd.Timestamp(last_row["timestamp"]).isoformat()
+        as_of = anchor_ts.isoformat()
+        anchor_lag_min = None
+        if pd.notna(live_ts):
+            anchor_lag_min = int(round((live_ts - anchor_ts).total_seconds() / 60))
 
         forecasts = {}
         model_name = None
@@ -306,7 +338,8 @@ def run_once(args, device) -> dict:
 
         out_hospitals.append({
             "hospital": hospital,
-            "current": {"minutes": round(current_val, 1), "state": current_state, "as_of": as_of},
+            "current": {"minutes": round(current_val, 1), "state": current_state,
+                        "as_of": as_of, "anchor_lag_minutes": anchor_lag_min},
             "forecasts": forecasts,
             "model": model_name,
         })
@@ -319,6 +352,8 @@ def run_once(args, device) -> dict:
         if vals:
             system[f"mean_forecast_{label}_minutes"] = round(float(np.mean(vals)), 1)
 
+    lags = [h["current"]["anchor_lag_minutes"] for h in out_hospitals if h["current"]["anchor_lag_minutes"] is not None]
+    median_lag = int(np.median(lags)) if lags else None
     payload = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source_update_time": live_update,
@@ -327,6 +362,13 @@ def run_once(args, device) -> dict:
         "horizons": [horizon_label(h) for h in args.horizons],
         "state_labels": STATE_LABELS,
         "data_note": "A&E wait-time data is real (HK Hospital Authority). Forecasts are model predictions with empirical 95% intervals from validation residuals.",
+        "freshness": {
+            "anchor": "Each forecast is anchored on the most recent contiguous window per hospital (see current.as_of).",
+            "median_anchor_lag_minutes": median_lag,
+            "note": ("The public archive lags the live feed by ~a day, so a cold start anchors on the last "
+                     "archived contiguous window. Run get_ae_live_detailed.py --loop to accumulate live "
+                     "history and pass --live-csv for forecasts anchored at the true current minute."),
+        },
         "system": system,
         "hospitals": out_hospitals,
     }
@@ -362,6 +404,7 @@ def main() -> int:
     parser.add_argument("--global-model", default=None, choices=["lstm", "gru", "bilstm"],
                         help="Force a specific global architecture (scope=global/auto fallback).")
     parser.add_argument("--snapshots", type=int, default=48, help="Recent archive snapshots to seed the window.")
+    parser.add_argument("--live-csv", default=None, help="Optional accumulated live buffer CSV (from get_ae_live_detailed.py --loop) for true current-minute anchoring.")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--timeout", type=int, default=30)
     parser.add_argument("--loop", action="store_true", help="Keep serving on an interval.")
