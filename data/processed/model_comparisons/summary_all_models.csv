@@ -1,0 +1,9 @@
+horizon,model_name,family,focus,scope,mae_minutes,naive_mae_minutes,mae_improvement_pct,state_accuracy,direction_accuracy,rise_recall,fall_recall,nochange_recall
+1h,boosted_tree_delta_v1,boosted_tree,balanced_regression,global_tabular,5.663,8.747,35.26,0.824,0.686,0.566,0.713,0.736
+1h,boosted_tree_recall_v1,boosted_tree,rise_fall_recall,global_tabular_directional,6.803,8.747,22.22,0.803,0.649,0.816,0.819,0.468
+1h,gru_global,gru,balanced_regression,global,5.963,8.779,32.08,0.804,,,,
+1h,gru_per_hospital_mean,gru,balanced_regression,per_hospital_mean,6.115,8.781,30.78,0.804,0.66,0.5661111111111111,0.7061666666666667,0.6317777777777778
+3h,boosted_tree_delta_v1,boosted_tree,balanced_regression,global_tabular,6.039,11.683,48.31,0.804,0.739,0.713,0.809,0.703
+3h,boosted_tree_recall_v1,boosted_tree,rise_fall_recall,global_tabular_directional,6.888,11.683,41.04,0.779,0.704,0.869,0.873,0.434
+3h,gru_global,gru,balanced_regression,global,6.365,11.683,45.52,0.807,,,,
+3h,gru_per_hospital_mean,gru,balanced_regression,per_hospital_mean,6.401,11.688,43.68,0.797,0.7147777777777777,0.6905555555555556,0.7838333333333334,0.565111111111111

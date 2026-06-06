@@ -1,0 +1,29 @@
+[
+  {
+    "horizon": "1h",
+    "model": "hist_gradient_boosting",
+    "scope": "global_tabular",
+    "target_mode": "delta",
+    "rows_train": 20780,
+    "rows_val": 4453,
+    "rows_test": 4454,
+    "n_features": 58,
+    "val_residual_std": 7.672,
+    "mae_minutes": 5.663,
+    "rmse_minutes": 8.374,
+    "naive_mae_minutes": 8.747,
+    "naive_rmse_minutes": 12.312,
+    "mae_improvement_pct": 35.26,
+    "beats_naive_mae": true,
+    "state_accuracy": 0.824,
+    "naive_state_accuracy": 0.746,
+    "macro_f1": 0.604,
+    "critical_recall": 0.0,
+    "delta_mae_minutes": 5.663,
+    "delta_rmse_minutes": 8.374,
+    "direction_accuracy": 0.686,
+    "rise_recall": 0.566,
+    "fall_recall": 0.713,
+    "nochange_recall": 0.736
+  }
+]
