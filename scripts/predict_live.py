@@ -209,6 +209,26 @@ def predict_window(model, ck, window_df: pd.DataFrame, hosp_idx: int, device) ->
     return ps * ck["target_scaler_scale"] + ck["target_scaler_mean"]
 
 
+def add_window_seasonal_delta(window: pd.DataFrame, hospital: str, target: str,
+                              horizon_steps: int, baselines: dict) -> pd.DataFrame:
+    """Compute the horizon-specific diurnal expected-change features on a window,
+    using the persisted training seasonal baselines (so values match training)."""
+    window = window.copy()
+    hd = (baselines or {}).get("hour_dow_baseline", {})
+    hosp_mean = (baselines or {}).get("hospital_mean", {})
+    gmean = (baselines or {}).get("global_mean", float(window[target].mean()))
+
+    def lookup(dow, hour):
+        return hd.get(f"{hospital}||{int(dow)}||{int(hour)}", hosp_mean.get(hospital, gmean))
+
+    tgt = window["timestamp"] + pd.Timedelta(minutes=15 * horizon_steps)
+    now_b = np.array([lookup(d, h) for d, h in zip(window["day_of_week"], window["hour_bucket"])])
+    tgt_b = np.array([lookup(d, h) for d, h in zip(tgt.dt.dayofweek, tgt.dt.hour)])
+    window["target_seasonal_baseline"] = tgt_b
+    window["seasonal_expected_change"] = tgt_b - now_b
+    return window
+
+
 def latest_window(g: pd.DataFrame, lookback: int, feature_cols: list) -> pd.DataFrame | None:
     """Most recent CONTIGUOUS, finite, valid window of length `lookback`.
 
@@ -258,6 +278,7 @@ def run_once(args, device) -> dict:
     print(f"Fetched {n_arch} archive rows + {n_live} live rows; live update={live_update}", file=sys.stderr)
 
     baselines_path = models_dir / "seasonal_baselines.json"
+    baselines = None
     if baselines_path.exists():
         baselines = json.loads(baselines_path.read_text(encoding="utf-8"))
         prepared = apply_seasonal_baselines(prepared, baselines)
@@ -312,7 +333,11 @@ def run_once(args, device) -> dict:
                 hosp_idx = int(ck["hospital_to_id"].get(hospital, 0))
                 model_name = f"global_{ck['model_type']}"
 
-            pred = predict_window(model, ck, window, hosp_idx, device)
+            # Horizon-specific diurnal feature, only if the model expects it.
+            win = window
+            if "seasonal_expected_change" in ck["feature_cols"]:
+                win = add_window_seasonal_delta(window, hospital, target, info["horizon_steps"], baselines)
+            pred = predict_window(model, ck, win, hosp_idx, device)
             pred = max(0.0, float(pred))
             std = float(ck.get("val_residual_std", 0.0))
             lo = max(0.0, pred - 1.96 * std)

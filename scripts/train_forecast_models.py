@@ -504,6 +504,26 @@ def evaluate_predictions(actual, pred, current_baseline):
     return metrics, confusion_matrix(actual_state, pred_state, labels=[0, 1, 2, 3])
 
 
+def add_seasonal_delta(df: pd.DataFrame, target: str, horizon_steps: int) -> pd.DataFrame:
+    """Horizon-specific diurnal direction signal. For each row, the typical wait
+    at the TARGET time (t + horizon) minus the typical wait now, using the
+    (hospital, day_of_week, hour) seasonal mean. Feature importance showed
+    direction (rise/fall) is driven by time-of-day, so handing the model the
+    expected diurnal move over the horizon lifts rise AND fall recall."""
+    df = df.copy()
+    base = df.groupby(["hospital", "day_of_week", "hour_bucket"])[target].mean()
+    bmap = base.to_dict()
+    gmean = float(df[target].mean())
+    tgt = df["timestamp"] + pd.Timedelta(minutes=15 * horizon_steps)
+    now_keys = list(zip(df["hospital"], df["day_of_week"], df["hour_bucket"]))
+    tgt_keys = list(zip(df["hospital"], tgt.dt.dayofweek, tgt.dt.hour))
+    now_b = np.array([bmap.get(k, gmean) for k in now_keys])
+    tgt_b = np.array([bmap.get(k, gmean) for k in tgt_keys])
+    df["target_seasonal_baseline"] = tgt_b
+    df["seasonal_expected_change"] = tgt_b - now_b
+    return df
+
+
 def export_seasonal_baselines(df: pd.DataFrame, target: str, path: Path) -> None:
     hb = df.groupby(["hospital", "hour_bucket"])[target].mean()
     hd = df.groupby(["hospital", "day_of_week", "hour_bucket"])[target].mean()
@@ -526,6 +546,7 @@ def build_feature_cols(df: pd.DataFrame, target: str) -> List[str]:
         "roll_mean_1h", "roll_max_1h", "roll_slope_1h",
         "roll_mean_3h", "roll_max_3h", "roll_slope_3h",
         "same_hour_baseline", "same_hour_dow_baseline",
+        "target_seasonal_baseline", "seasonal_expected_change",
         "system_target_mean", "system_target_max",
         "hour_sin", "hour_cos", "dow_sin", "dow_cos", "is_weekend",
     ]
@@ -776,7 +797,10 @@ def main():
     base_outdir.mkdir(parents=True, exist_ok=True)
 
     df, hospital_to_id, grid_stats = prepare_dataframe(args.csv, args.target)
-    feature_cols = build_feature_cols(df, args.target)
+    # feature_cols include the horizon-specific seasonal-delta features; their
+    # names are identical across horizons (only the values differ), so we can
+    # build the canonical list once from any horizon.
+    feature_cols = build_feature_cols(add_seasonal_delta(df, args.target, args.horizons[0]), args.target)
     print(f"Loaded {grid_stats['raw_rows']} raw rows -> {grid_stats['grid_rows']} grid rows "
           f"({grid_stats['valid_grid_rows']} valid) across {len(hospital_to_id)} hospitals.")
     print(f"Target: {args.target} | features: {len(feature_cols)} | lookback {args.lookback} "
@@ -805,12 +829,15 @@ def main():
 
     all_rows = []
     for horizon in args.horizons:
+        # Add the horizon-specific diurnal expected-change feature for this horizon.
+        dfh = add_seasonal_delta(df, args.target, horizon)
+        fcols = build_feature_cols(dfh, args.target)
         if not args.skip_global:
-            result = run_horizon(df, hospital_to_id, feature_cols, args.target, horizon,
+            result = run_horizon(dfh, hospital_to_id, fcols, args.target, horizon,
                                  args.lookback, args, base_outdir, device)
             all_rows.extend(result.get("metrics", []))
         if args.per_hospital:
-            ph = run_horizon_per_hospital(df, hospital_to_id, feature_cols, args.target, horizon,
+            ph = run_horizon_per_hospital(dfh, hospital_to_id, fcols, args.target, horizon,
                                           args.lookback, args, base_outdir, device)
             all_rows.extend(ph.get("metrics", []))
 
