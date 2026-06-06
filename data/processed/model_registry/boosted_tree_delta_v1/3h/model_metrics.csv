@@ -1,2 +1,2 @@
 horizon,model,scope,target_mode,rows_train,rows_val,rows_test,n_features,val_residual_std,mae_minutes,rmse_minutes,naive_mae_minutes,naive_rmse_minutes,mae_improvement_pct,beats_naive_mae,state_accuracy,naive_state_accuracy,macro_f1,critical_recall,delta_mae_minutes,delta_rmse_minutes,direction_accuracy,rise_recall,fall_recall,nochange_recall
-3h,hist_gradient_boosting,global_tabular,delta,20683,4432,4433,58,8.248,6.039,8.882,11.683,16.121,48.31,True,0.804,0.658,0.585,0.0,6.039,8.882,0.739,0.713,0.809,0.703
+3h,hist_gradient_boosting,global_tabular,delta,269693,57791,57792,58,10.44,7.195,10.604,12.271,17.01,41.37,True,0.801,0.673,0.587,0.0,7.195,10.604,0.691,0.599,0.8,0.675

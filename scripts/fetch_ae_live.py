@@ -70,10 +70,12 @@ def parse_wait_minutes(value: Any) -> int | None:
     return int(round(number))
 
 
-def fetch_snapshot(timeout: int) -> list[dict[str, Any]]:
-    response = requests.get(API_URL, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
+def normalize_payload(payload: Any, pulled_at: str | None = None) -> list[dict[str, Any]]:
+    """Normalize a raw `aedwtdata2-en.json` payload into one row per hospital,
+    matching the training/inference schema. Shared by the live API fetch and the
+    offline `--live-json-file` path so both go through identical parsing."""
+    if not isinstance(payload, dict):
+        raise ValueError("Live payload is not a JSON object")
 
     update_time = payload.get("updateTime")
     wait_times = payload.get("waitTime")
@@ -81,7 +83,8 @@ def fetch_snapshot(timeout: int) -> list[dict[str, Any]]:
     if not isinstance(wait_times, list):
         raise ValueError("Payload did not contain waitTime[]")
 
-    pulled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if pulled_at is None:
+        pulled_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows: list[dict[str, Any]] = []
 
     for item in wait_times:
@@ -109,6 +112,21 @@ def fetch_snapshot(timeout: int) -> list[dict[str, Any]]:
         })
 
     return rows
+
+
+def fetch_snapshot(timeout: int, api_url: str = API_URL) -> list[dict[str, Any]]:
+    """Fetch + normalize the live feed from `api_url` (defaults to the HA endpoint)."""
+    response = requests.get(api_url, timeout=timeout)
+    response.raise_for_status()
+    return normalize_payload(response.json())
+
+
+def load_snapshot_file(path: str | Path) -> list[dict[str, Any]]:
+    """Read + normalize a saved `aedwtdata2-en.json` from disk (offline test mode).
+    Goes through the identical normalization as the live API fetch."""
+    import json as _json
+    payload = _json.loads(Path(path).read_text(encoding="utf-8"))
+    return normalize_payload(payload)
 
 
 def existing_keys(path: Path) -> set[tuple[str, str]]:

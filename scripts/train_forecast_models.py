@@ -331,10 +331,11 @@ def chronological_split(X, hosp, y, meta, train_frac=0.7, val_frac=0.15):
 class SequenceRegressor(nn.Module):
     def __init__(self, n_cont: int, n_hospitals: int, model_type: str,
                  hidden_size: int = 64, num_layers: int = 1, dropout: float = 0.1,
-                 hosp_emb_dim: int = 8):
+                 hosp_emb_dim: int = 8, n_outputs: int = 1):
         super().__init__()
         model_type = model_type.lower()
         self.model_type = model_type
+        self.n_outputs = n_outputs  # 1 => regression head; >1 => classification logits
         self.hosp_emb = nn.Embedding(n_hospitals, hosp_emb_dim)
         input_size = n_cont + hosp_emb_dim
         bidirectional = model_type == "bilstm"
@@ -358,7 +359,7 @@ class SequenceRegressor(nn.Module):
             nn.Dropout(dropout),
             nn.Linear(out_size, 32),
             nn.ReLU(),
-            nn.Linear(32, 1),
+            nn.Linear(32, n_outputs),
         )
 
     def forward(self, x_cont, hosp_id):
@@ -367,7 +368,8 @@ class SequenceRegressor(nn.Module):
         emb = emb.unsqueeze(1).expand(-1, x_cont.size(1), -1)
         x = torch.cat([x_cont, emb], dim=-1)
         out, _ = self.rnn(x)
-        return self.head(out[:, -1, :]).squeeze(-1)
+        h = self.head(out[:, -1, :])                      # (B, n_outputs)
+        return h.squeeze(-1) if self.n_outputs == 1 else h  # regression -> (B,), classifier -> (B, C)
 
 
 def train_model(model, train_loader, val_loader, epochs, patience, device):
@@ -553,6 +555,49 @@ def build_feature_cols(df: pd.DataFrame, target: str) -> List[str]:
     return [c for c in cols if c in df.columns]
 
 
+# Short-horizon delta steps shared by the boosted-tree and tree-delta GRU feature
+# sets (kept here so both training scripts and live inference build them identically).
+WAIT_DELTA_STEPS: Tuple[Tuple[int, str], ...] = ((1, "15m"), (2, "30m"))
+
+
+def add_wait_delta_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Add short-horizon delta features (per hospital) for every wait column:
+    the step-over-step change at 15m and 30m. These give the model an explicit
+    recent-momentum signal. Matches train_boosted_tree_models.add_wait_delta_features
+    so the GRU 'tree_delta' feature set is identical to the Boosted Tree Delta one."""
+    df = df.copy()
+    for col in [c for c in WAIT_COLUMNS if c in df.columns]:
+        grp = df.groupby("hospital", sort=False)[col]
+        for steps, label in WAIT_DELTA_STEPS:
+            df[f"{col}_delta_{label}"] = grp.diff(steps)
+    return df
+
+
+def build_tree_feature_cols(df: pd.DataFrame, target: str) -> List[str]:
+    """The RNN base features plus the wait-delta features. This is the SAME
+    per-timestep feature vector used by the Boosted Tree Delta model
+    (its `base_feature_cols`), so a GRU trained on these is a like-for-like
+    sequence counterpart to that tree."""
+    cols = build_feature_cols(df, target)
+    for col in [c for c in WAIT_COLUMNS if c in df.columns]:
+        for _, label in WAIT_DELTA_STEPS:
+            delta_col = f"{col}_delta_{label}"
+            if delta_col in df.columns and delta_col not in cols:
+                cols.append(delta_col)
+    return cols
+
+
+def engineer_for_horizon(df: pd.DataFrame, target: str, horizon: int, feature_set: str):
+    """Add the horizon-specific seasonal-delta feature (and, for the tree_delta
+    feature set, the wait-delta features) and return (frame, feature_cols).
+    Shared by training and by live inference so features stay identical."""
+    dfh = add_seasonal_delta(df, target, horizon)
+    if feature_set == "tree_delta":
+        dfh = add_wait_delta_features(dfh)
+        return dfh, build_tree_feature_cols(dfh, target)
+    return dfh, build_feature_cols(dfh, target)
+
+
 def train_eval_save(splits, n_hospitals, n_features, feature_cols, hospital_to_id,
                     target, lookback, horizon, label, model_type, args, device,
                     model_path: Path, history_csv: Path = None, pred_csv: Path = None,
@@ -563,8 +608,20 @@ def train_eval_save(splits, n_hospitals, n_features, feature_cols, hospital_to_i
     inference confidence intervals). Returns (metrics_row, artifacts)."""
     (Xtr, htr, ytr, mtr), (Xva, hva, yva, mva), (Xte, hte, yte, mte) = splits
 
+    # Optional DELTA target mode: learn the change from "now" (last input value)
+    # to the horizon, then reconstruct the absolute forecast = current + predicted
+    # delta. Matches the Boosted Tree Delta objective so the two are comparable.
+    target_mode = getattr(args, "target_mode", "absolute")
+    current_tr = mtr["current_target_value"].astype(float).to_numpy()
+    current_va = mva["current_target_value"].astype(float).to_numpy()
+    current_te = mte["current_target_value"].astype(float).to_numpy()
+    if target_mode == "delta":
+        yfit_tr, yfit_va = ytr - current_tr, yva - current_va
+    else:
+        yfit_tr, yfit_va = ytr, yva
+
     feature_scaler = StandardScaler().fit(Xtr.reshape(-1, n_features))
-    target_scaler = StandardScaler().fit(ytr.reshape(-1, 1))
+    target_scaler = StandardScaler().fit(yfit_tr.reshape(-1, 1))
 
     def scale_X(X):
         return feature_scaler.transform(X.reshape(-1, n_features)).reshape(X.shape).astype(np.float32)
@@ -575,8 +632,14 @@ def train_eval_save(splits, n_hospitals, n_features, feature_cols, hospital_to_i
     def inv_y(ys):
         return target_scaler.inverse_transform(ys.reshape(-1, 1)).reshape(-1)
 
+    def to_absolute(core_pred, current):
+        # Model output is a delta (delta mode) or already absolute. Reconstruct
+        # the absolute forecast and clip to non-negative minutes.
+        absolute = core_pred + current if target_mode == "delta" else core_pred
+        return np.clip(absolute, 0.0, None)
+
     Xtr_s, Xva_s, Xte_s = scale_X(Xtr), scale_X(Xva), scale_X(Xte)
-    ytr_s, yva_s = scale_y(ytr), scale_y(yva)
+    ytr_s, yva_s = scale_y(yfit_tr), scale_y(yfit_va)
 
     train_loader = DataLoader(
         TensorDataset(torch.tensor(Xtr_s), torch.tensor(htr), torch.tensor(ytr_s)),
@@ -596,15 +659,15 @@ def train_eval_save(splits, n_hospitals, n_features, feature_cols, hospital_to_i
         plot_loss(history_df, loss_plot)
 
     # Validation residual std (in real minutes) -> inference confidence interval.
-    val_pred = inv_y(predict_model(model, Xva_s, hva, device))
+    val_pred = to_absolute(inv_y(predict_model(model, Xva_s, hva, device)), current_va)
     val_residual_std = float(np.std(yva - val_pred)) if len(yva) else 0.0
 
-    pred = inv_y(predict_model(model, Xte_s, hte, device))
+    pred = to_absolute(inv_y(predict_model(model, Xte_s, hte, device)), current_te)
     actual = yte
-    current_baseline = mte["current_target_value"].astype(float).values
+    current_baseline = current_te
     metrics, cm = evaluate_predictions(actual, pred, current_baseline)
 
-    row = {"horizon": label, "model": model_type, **metrics,
+    row = {"horizon": label, "model": model_type, "target_mode": target_mode, **metrics,
            "val_residual_std": round(val_residual_std, 3),
            "epochs_ran": int(len(history_df)), "test_rows": int(len(actual))}
     if extra_meta:
@@ -619,6 +682,7 @@ def train_eval_save(splits, n_hospitals, n_features, feature_cols, hospital_to_i
         "feature_cols": feature_cols,
         "hospital_to_id": hospital_to_id,
         "target": target,
+        "target_mode": target_mode,
         "lookback": lookback,
         "horizon": horizon,
         "horizon_label": label,
@@ -770,6 +834,168 @@ def run_horizon_per_hospital(df, hospital_to_id, feature_cols, target, horizon, 
     return {"metrics": [agg], "per_hospital": rows}
 
 
+# ----------------------------------------------------------------------------
+# Direction-classification objective (fall / no-change / rise)
+# Optimised for change detection + rise recall rather than minute-level MAE.
+# ----------------------------------------------------------------------------
+DIR_LABELS = ["fall", "no_change", "rise"]  # class ids 0,1,2
+
+
+def direction_class(delta: np.ndarray, band: float) -> np.ndarray:
+    c = np.ones(len(delta), dtype=np.int64)
+    c[delta > band] = 2
+    c[delta < -band] = 0
+    return c
+
+
+def boost_rise_proba(proba: np.ndarray, rise_boost: float, fall_boost: float = 1.0) -> np.ndarray:
+    """Tilt softmax probabilities toward rise (and optionally fall) before argmax.
+    An inference-time recall knob: higher rise_boost -> more 'rise' calls."""
+    adj = proba.copy()
+    adj[:, 2] *= rise_boost
+    adj[:, 0] *= fall_boost
+    denom = adj.sum(axis=1, keepdims=True); denom[denom == 0] = 1.0
+    return adj / denom
+
+
+def direction_metrics(actual_cls: np.ndarray, pred_cls: np.ndarray) -> Dict:
+    def rec(c):
+        m = actual_cls == c
+        return round(float((pred_cls[m] == c).mean()), 3) if m.any() else float("nan")
+    def prec(c):
+        m = pred_cls == c
+        return round(float((actual_cls[m] == c).mean()), 3) if m.any() else float("nan")
+    moved_a, moved_p = actual_cls != 1, pred_cls != 1
+    change_recall = float(moved_p[moved_a].mean()) if moved_a.any() else float("nan")
+    nochange_recall = rec(1)
+    return {
+        "direction_accuracy": round(float((actual_cls == pred_cls).mean()), 3),
+        "rise_recall": rec(2), "fall_recall": rec(0), "nochange_recall": nochange_recall,
+        "rise_precision": prec(2), "fall_precision": prec(0),
+        "change_recall": round(change_recall, 3),
+        "change_balanced_acc": round(0.5 * (change_recall + (nochange_recall if nochange_recall == nochange_recall else 0)), 3),
+    }
+
+
+def train_classifier(model, train_loader, val_loader, class_weight, epochs, patience, device):
+    criterion = nn.CrossEntropyLoss(weight=torch.tensor(class_weight, dtype=torch.float32, device=device))
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.5, patience=2)
+    best_val, best_state, bad, history = math.inf, None, 0, []
+    for epoch in range(1, epochs + 1):
+        model.train()
+        tr = []
+        for xb, hb, yb in train_loader:
+            xb, hb, yb = xb.to(device), hb.to(device), yb.to(device)
+            optimizer.zero_grad()
+            loss = criterion(model(xb, hb), yb)
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step(); tr.append(loss.item())
+        model.eval(); va = []
+        with torch.no_grad():
+            for xb, hb, yb in val_loader:
+                xb, hb, yb = xb.to(device), hb.to(device), yb.to(device)
+                va.append(criterion(model(xb, hb), yb).item())
+        vloss = float(np.mean(va)); scheduler.step(vloss)
+        history.append({"epoch": epoch, "train_loss": float(np.mean(tr)), "val_loss": vloss})
+        if vloss < best_val - 1e-6:
+            best_val, best_state, bad = vloss, {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}, 0
+        else:
+            bad += 1
+            if bad >= patience:
+                break
+    if best_state is not None:
+        model.load_state_dict(best_state)
+    return history
+
+
+def predict_proba_model(model, X, hosp, device, batch_size=512):
+    model.eval(); out = []
+    loader = DataLoader(TensorDataset(torch.tensor(X, dtype=torch.float32), torch.tensor(hosp, dtype=torch.long)),
+                        batch_size=batch_size, shuffle=False)
+    with torch.no_grad():
+        for xb, hb in loader:
+            logits = model(xb.to(device), hb.to(device))
+            out.append(torch.softmax(logits, dim=-1).cpu().numpy())
+    return np.concatenate(out)
+
+
+def run_horizon_direction(df, hospital_to_id, feature_cols, target, horizon, lookback,
+                          args, base_outdir: Path, device) -> Dict:
+    """Train a 3-class direction classifier (fall/no_change/rise) for one horizon.
+    Class-weighted to prioritise rise>fall over no-change; a rise probability boost
+    is applied at decision time (and stored for inference) as a recall knob."""
+    label = horizon_label(horizon)
+    outdir = base_outdir / label
+    plots_dir = outdir / "plots"; models_dir = outdir / "models"
+    for d in (outdir, plots_dir, models_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    model_type = args.models[0]
+    print(f"\n=== Horizon +{label} | direction classifier ({model_type}) ===")
+
+    X_raw, hosp_raw, y_raw, meta = make_sequences_by_hospital(df, target, feature_cols, lookback, horizon)
+    if len(X_raw) < 100:
+        print(f"  Skipping +{label}: only {len(X_raw)} sequences."); return {}
+    splits = chronological_split(X_raw, hosp_raw, y_raw, meta)
+    (Xtr, htr, ytr, mtr), (Xva, hva, yva, mva), (Xte, hte, yte, mte) = splits
+    n_features = X_raw.shape[-1]; n_hospitals = len(hospital_to_id)
+    band = args.band
+
+    cur_tr = mtr["current_target_value"].astype(float).to_numpy()
+    cur_va = mva["current_target_value"].astype(float).to_numpy()
+    cur_te = mte["current_target_value"].astype(float).to_numpy()
+    dtr, dva, dte = direction_class(ytr - cur_tr, band), direction_class(yva - cur_va, band), direction_class(yte - cur_te, band)
+
+    feature_scaler = StandardScaler().fit(Xtr.reshape(-1, n_features))
+    def scale_X(X):
+        return feature_scaler.transform(X.reshape(-1, n_features)).reshape(X.shape).astype(np.float32)
+    Xtr_s, Xva_s, Xte_s = scale_X(Xtr), scale_X(Xva), scale_X(Xte)
+
+    train_loader = DataLoader(TensorDataset(torch.tensor(Xtr_s), torch.tensor(htr), torch.tensor(dtr)),
+                              batch_size=args.batch_size, shuffle=True)
+    val_loader = DataLoader(TensorDataset(torch.tensor(Xva_s), torch.tensor(hva), torch.tensor(dva)),
+                            batch_size=args.batch_size, shuffle=False)
+    class_weight = [args.fall_weight, args.nochange_weight, args.rise_weight]  # [fall, no_change, rise]
+    model = SequenceRegressor(n_features, n_hospitals, model_type, hidden_size=args.hidden_size, n_outputs=3).to(device)
+    history = train_classifier(model, train_loader, val_loader, class_weight, args.epochs, args.patience, device)
+    pd.DataFrame(history).to_csv(outdir / f"{model_type}_history.csv", index=False)
+
+    proba_te = predict_proba_model(model, Xte_s, hte, device)
+    pred_te = boost_rise_proba(proba_te, args.rise_decision_boost).argmax(1)
+    metrics = direction_metrics(dte, pred_te)
+    naive_cls = np.ones_like(dte)  # persistence => predict no_change
+    metrics["naive_direction_accuracy"] = round(float((dte == naive_cls).mean()), 3)
+
+    row = {"horizon": label, "model": f"{model_type}_direction", "scope": "global_direction",
+           "target_mode": "direction", "band": band, "rise_decision_boost": args.rise_decision_boost,
+           "rise_weight": args.rise_weight, "fall_weight": args.fall_weight, "nochange_weight": args.nochange_weight,
+           "test_rows": int(len(dte)), **metrics}
+
+    checkpoint = {
+        "model_state_dict": model.state_dict(), "model_type": model_type,
+        "n_cont_features": n_features, "n_hospitals": n_hospitals, "hidden_size": args.hidden_size,
+        "n_outputs": 3, "feature_cols": feature_cols, "hospital_to_id": hospital_to_id,
+        "target": target, "target_mode": "direction", "band": band,
+        "lookback": lookback, "horizon": horizon, "horizon_label": label,
+        "feature_scaler_mean": feature_scaler.mean_.tolist(), "feature_scaler_scale": feature_scaler.scale_.tolist(),
+        "dir_labels": DIR_LABELS, "rise_decision_boost": args.rise_decision_boost,
+        "class_weight": class_weight, "metrics": row,
+        "state_thresholds": STATE_THRESHOLDS, "state_labels": STATE_LABELS,
+    }
+    torch.save(checkpoint, models_dir / f"{model_type}.pt")
+
+    cm = confusion_matrix(dte, pred_te, labels=[0, 1, 2])
+    plot_confusion(cm, DIR_LABELS, f"{model_type.upper()} +{label} direction confusion", plots_dir / f"{model_type}_dir_confusion.png")
+    pd.DataFrame([row]).to_csv(outdir / "model_metrics.csv", index=False)
+    with open(outdir / "model_metrics.json", "w", encoding="utf-8") as f:
+        json.dump([row], f, indent=2)
+    print(f"  dir_acc {metrics['direction_accuracy']} | rise_recall {metrics['rise_recall']} "
+          f"fall_recall {metrics['fall_recall']} nochange_recall {metrics['nochange_recall']} | "
+          f"change_recall {metrics['change_recall']} rise_prec {metrics['rise_precision']}")
+    return {"metrics": [row]}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train FlowGuard A&E pressure forecasters.")
     parser.add_argument("--csv", default="data/raw/ae_history_detailed.csv")
@@ -784,6 +1010,22 @@ def main():
     parser.add_argument("--outdir", default=DEFAULT_OUTDIR)
     parser.add_argument("--models", nargs="+", default=["lstm", "gru", "bilstm"],
                         choices=["lstm", "gru", "bilstm"], help="Architectures for the global model.")
+    parser.add_argument("--feature-set", choices=["rnn", "tree_delta"], default="rnn",
+                        help="rnn=base engineered features; tree_delta=base + wait-delta features "
+                             "(identical to the Boosted Tree Delta input vector).")
+    parser.add_argument("--target-mode", choices=["absolute", "delta"], default="absolute",
+                        help="absolute=predict the wait directly; delta=predict the change from now "
+                             "and reconstruct (matches the Boosted Tree Delta objective).")
+    parser.add_argument("--objective", choices=["regression", "direction"], default="regression",
+                        help="regression=predict wait minutes; direction=3-class classifier "
+                             "(fall/no_change/rise) optimised for change detection + rise recall.")
+    parser.add_argument("--band", type=float, default=5.0,
+                        help="Direction objective: a move counts as rise/fall only if |Δ| > band minutes.")
+    parser.add_argument("--rise-weight", type=float, default=1.8, help="Direction: class weight for rise.")
+    parser.add_argument("--fall-weight", type=float, default=1.1, help="Direction: class weight for fall.")
+    parser.add_argument("--nochange-weight", type=float, default=1.3, help="Direction: class weight for no_change.")
+    parser.add_argument("--rise-decision-boost", type=float, default=1.5,
+                        help="Direction: multiply rise probability by this before argmax (inference recall knob).")
     parser.add_argument("--per-hospital", action="store_true",
                         help="Also train one dedicated model per hospital for each horizon.")
     parser.add_argument("--per-hospital-model", default="gru", choices=["lstm", "gru", "bilstm"],
@@ -800,12 +1042,13 @@ def main():
     # feature_cols include the horizon-specific seasonal-delta features; their
     # names are identical across horizons (only the values differ), so we can
     # build the canonical list once from any horizon.
-    feature_cols = build_feature_cols(add_seasonal_delta(df, args.target, args.horizons[0]), args.target)
+    _, feature_cols = engineer_for_horizon(df, args.target, args.horizons[0], args.feature_set)
     print(f"Loaded {grid_stats['raw_rows']} raw rows -> {grid_stats['grid_rows']} grid rows "
           f"({grid_stats['valid_grid_rows']} valid) across {len(hospital_to_id)} hospitals.")
-    print(f"Target: {args.target} | features: {len(feature_cols)} | lookback {args.lookback} "
+    print(f"Target: {args.target} | feature_set: {args.feature_set} ({len(feature_cols)} feats) | "
+          f"target_mode: {args.target_mode} | lookback {args.lookback} "
           f"({args.lookback*15} min) | horizons {[horizon_label(h) for h in args.horizons]} | "
-          f"per-hospital={args.per_hospital}")
+          f"models {args.models} | per-hospital={args.per_hospital}")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -813,6 +1056,8 @@ def main():
         "csv": args.csv, "target": args.target, "lookback": args.lookback,
         "horizons_steps": args.horizons, "horizons_labels": [horizon_label(h) for h in args.horizons],
         "feature_cols": feature_cols, "hospital_to_id": hospital_to_id,
+        "feature_set": args.feature_set, "target_mode": args.target_mode,
+        "models": args.models,
         "grid_freq": GRID_FREQ, "short_gap_fill_steps": SHORT_GAP_FILL_STEPS,
         "roll_windows_steps": [ROLL_WINDOW, ROLL_WINDOW_LONG],
         "state_thresholds_minutes": STATE_THRESHOLDS, "state_labels": STATE_LABELS,
@@ -829,9 +1074,14 @@ def main():
 
     all_rows = []
     for horizon in args.horizons:
-        # Add the horizon-specific diurnal expected-change feature for this horizon.
-        dfh = add_seasonal_delta(df, args.target, horizon)
-        fcols = build_feature_cols(dfh, args.target)
+        # Add the horizon-specific diurnal expected-change feature (and wait-delta
+        # features for the tree_delta set) for this horizon.
+        dfh, fcols = engineer_for_horizon(df, args.target, horizon, args.feature_set)
+        if args.objective == "direction":
+            result = run_horizon_direction(dfh, hospital_to_id, fcols, args.target, horizon,
+                                           args.lookback, args, base_outdir, device)
+            all_rows.extend(result.get("metrics", []))
+            continue
         if not args.skip_global:
             result = run_horizon(dfh, hospital_to_id, fcols, args.target, horizon,
                                  args.lookback, args, base_outdir, device)
@@ -847,9 +1097,14 @@ def main():
         with open(base_outdir / "all_horizons_metrics.json", "w", encoding="utf-8") as f:
             json.dump(all_rows, f, indent=2)
         print("\n=== Summary (sorted) ===")
-        cols = [c for c in ["horizon", "model", "scope", "mae_minutes", "naive_mae_minutes",
-                            "mae_improvement_pct", "state_accuracy", "naive_state_accuracy"] if c in summary.columns]
-        print(summary.sort_values(["horizon", "mae_minutes"])[cols].to_string(index=False))
+        if args.objective == "direction":
+            cols = [c for c in ["horizon", "model", "direction_accuracy", "change_recall",
+                                "nochange_recall", "rise_recall", "fall_recall", "rise_precision"] if c in summary.columns]
+            print(summary.sort_values("horizon")[cols].to_string(index=False))
+        else:
+            cols = [c for c in ["horizon", "model", "scope", "mae_minutes", "naive_mae_minutes",
+                                "mae_improvement_pct", "state_accuracy", "naive_state_accuracy"] if c in summary.columns]
+            print(summary.sort_values(["horizon", "mae_minutes"])[cols].to_string(index=False))
     print(f"\nSaved outputs to {base_outdir.resolve()}")
 
 

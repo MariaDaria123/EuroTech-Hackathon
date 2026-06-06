@@ -1,0 +1,270 @@
+Create a high-fidelity Figma interface for a government emergency medical dispatch platform that optimizes ambulance usage, hospital routing, and risk-aware emergency response.
+
+Design the product as a professional command-center dashboard for ambulance dispatchers, emergency coordinators, and hospital operations staff. The interface should feel like a serious public-sector control system: clean, fast, dense with useful information, but not visually chaotic.
+
+Core concept:
+An interactive real-time city map, similar to an Uber-style fleet map, but designed for emergency ambulance coordination. The map should show ambulance locations, emergency incidents, hospital capacity, traffic risk, predicted travel time, and future congestion forecasts.
+
+Main screen layout:
+Use a full-screen dashboard layout.
+
+The center should be a large interactive map of the city. It should display:
+
+Real-time ambulance locations as clear vehicle icons.
+Ambulance status indicators:
+Available
+En route to incident
+Transporting patient
+At hospital
+Out of service
+Emergency incidents as severity-coded markers.
+Hospitals as clickable medical facility icons.
+Traffic heat clusters showing congestion intensity.
+Risk heat clusters showing dangerous zones, accident-prone areas, weather risk, or civil disruption.
+Suggested ambulance routes with color-coded ETA and risk level.
+Alternative route options with estimated time, risk score, and hospital availability.
+Predicted congestion zones for the next 15, 30, 60, and 120 minutes.
+
+Visual style:
+Use a dark professional command-center theme.
+Background: deep navy or charcoal.
+Map: muted grayscale/dark map tiles.
+Primary accent: emergency blue.
+Critical alert accent: red.
+Warning accent: amber.
+Safe/available accent: green.
+Use clean sans-serif typography, similar to Inter, SF Pro, or IBM Plex Sans.
+Avoid playful visuals. This is a government emergency system.
+
+Top navigation bar:
+Include:
+Government health/emergency agency logo placeholder.
+System name: “Emergency Response Intelligence Platform”
+Current city/region selector.
+Live status indicator: “Live Data Active”
+Current time and date.
+Search bar for address, incident ID, ambulance ID, or hospital.
+User role badge: “Dispatcher Command”
+Settings/profile icon.
+
+Left sidebar: incident queue
+Create a vertical incident management panel with:
+
+Incoming emergency calls sorted by severity and time sensitivity.
+Each incident card should include:
+Incident ID
+Location
+Type of emergency
+Severity score from 1–100
+Predicted patient risk level
+Time since call received
+Recommended ambulance
+Predicted response ETA
+Status badge
+
+Severity categories:
+Critical
+High
+Moderate
+Low
+
+Add filters:
+All incidents
+Critical only
+Unassigned
+Assigned
+At risk of delay
+Mass casualty event
+
+Include a prominent “New Emergency” alert card at the top when a severe incident appears.
+
+Right sidebar: selected object details
+When a dispatcher clicks an ambulance, hospital, incident, or route, show a contextual details panel.
+
+For an ambulance:
+Ambulance ID
+Crew names/roles placeholder
+Current status
+Current speed
+Current destination
+Patient onboard: yes/no
+ETA to incident or hospital
+Equipment availability:
+Defibrillator
+Ventilator
+Trauma kit
+Pediatric kit
+Advanced life support
+Fuel/battery status
+Recommended next action
+
+For a hospital:
+Hospital name
+Emergency department status
+Current occupancy
+Predicted occupancy in 30, 60, and 120 minutes
+Available ICU beds
+Available trauma bays
+Available pediatric capacity
+Ambulance queue length
+Average handoff delay
+Diversion status
+Specialties available:
+Cardiology
+Stroke unit
+Trauma center
+Burn unit
+Maternity
+Pediatrics
+
+For an incident:
+Incident type
+Severity prediction
+Risk explanation
+Nearest available ambulances
+Best hospital recommendation
+Predicted deterioration risk
+Traffic-sensitive ETA
+Recommended route
+Dispatch button
+Escalation button
+
+Bottom panel: prediction timeline
+Add a collapsible bottom timeline panel showing future predictions.
+
+Include:
+Traffic forecast slider:
+Now
++15 min
++30 min
++60 min
++120 min
+
+Hospital load forecast graph.
+Ambulance availability forecast.
+High-risk zone forecast.
+Expected call volume by district.
+Toggle buttons:
+Traffic
+Hospital capacity
+Ambulance density
+Incident risk
+Weather risk
+Public events
+Road closures
+
+Decision-support features:
+Add an AI recommendation module, but make it transparent and auditable. Do not make it look like a vague chatbot.
+
+Show:
+Recommended ambulance
+Recommended hospital
+Recommended route
+Estimated lives-at-risk impact
+Confidence score
+Reasoning factors:
+Distance
+Traffic
+Hospital load
+Case severity
+Specialty required
+Crew capability
+Predicted congestion
+Handoff delay
+
+Include a “Why this recommendation?” expandable explanation.
+
+Critical workflow:
+The interface should support this dispatch flow:
+
+A new emergency appears.
+The system scores severity and urgency.
+The map highlights nearby ambulances.
+The system recommends the best ambulance.
+The system recommends the best hospital based on capacity and specialty.
+The system recommends the safest and fastest route.
+Dispatcher can approve, override, or escalate.
+Every action is logged for government auditability.
+
+Add a floating action panel on the map:
+Dispatch ambulance
+Reroute ambulance
+Contact hospital
+Declare priority corridor
+Escalate to command
+View audit trail
+
+Map interactions:
+Click ambulance to open ambulance details.
+Click hospital to open hospital capacity panel.
+Click incident to open severity and recommendation panel.
+Hover over heat clusters to show congestion/risk details.
+Drag timeline slider to view predicted future states.
+Toggle map layers on and off.
+Draw a priority emergency corridor on the map.
+Compare two hospitals side by side.
+Compare two routes side by side.
+
+Data visualization details:
+Use compact, professional charts:
+Mini line charts for hospital capacity forecast.
+Stacked bars for ambulance availability.
+Heatmaps for traffic and incident risk.
+ETA comparison cards.
+Risk score meters.
+Capacity gauges.
+Route confidence indicators.
+
+Dashboard KPIs:
+At the top or bottom of the interface, include live KPI cards:
+Active incidents
+Available ambulances
+Average response ETA
+Critical delays
+Hospitals on diversion
+Predicted call surge
+System confidence
+
+Design one main desktop dashboard screen at 1440x900.
+
+Also include two smaller companion screens:
+
+1. Incident detail modal
+2. Hospital comparison modal
+
+Incident detail modal:
+Show the selected emergency case with severity score, patient risk factors, location, best ambulance, best hospital, ETA, route options, and dispatch controls.
+
+Hospital comparison modal:
+Compare two or three hospitals based on:
+ETA
+Current emergency department load
+Predicted load
+ICU availability
+Specialty match
+Ambulance queue
+Handoff delay
+Diversion risk
+Final recommendation
+
+Tone and appearance:
+The interface should look trustworthy, modern, operational, and government-grade.
+Prioritize speed, clarity, and risk reduction.
+Use strong hierarchy: critical information must stand out immediately.
+Avoid unnecessary decoration.
+The design should feel like Palantir-style operations software mixed with Uber’s real-time fleet map and a hospital emergency command dashboard.
+
+Add realistic placeholder data:
+Ambulance IDs like AMB-042, AMB-117, AMB-203.
+Hospital names like Central General Hospital, Northside Trauma Center, St. Mary Emergency Hospital.
+Incident examples like cardiac arrest, multi-vehicle collision, stroke symptoms, severe allergic reaction.
+Use realistic ETAs, risk scores, hospital capacities, and route recommendations.
+
+Accessibility:
+Use high contrast.
+Do not rely only on color; include icons and labels.
+Use clear severity labels.
+Make clickable elements large enough for emergency use.
+Include keyboard-command hints for dispatchers.
+
+Final output should be a polished, high-fidelity emergency dispatch dashboard UI in Figma style, with clean spacing, modern components, strong map visualization, realistic data, and clear emergency decision-support logic.
