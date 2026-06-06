@@ -22,6 +22,7 @@ frontend/.env.local
 # Data files
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/ae_history_detailed.csv
 data/processed/*
 !data/processed/.gitkeep
 
