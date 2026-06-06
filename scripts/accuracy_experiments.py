@@ -26,7 +26,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from train_ae_forecast_pipeline import (  # noqa: E402
+from train_forecast_models import (  # noqa: E402
     prepare_dataframe, build_feature_cols, make_sequences_by_hospital,
     chronological_split, SequenceRegressor, train_model, predict_model,
     horizon_label, STATE_THRESHOLDS,
@@ -80,7 +80,7 @@ def main():
     ap.add_argument("--patience", type=int, default=4)
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--models-dir", default="data/processed/ae_forecast_outputs")
-    ap.add_argument("--out", default="data/processed/improve_experiments.csv")
+    ap.add_argument("--out", default="data/processed/accuracy_experiments.csv")
     args = ap.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

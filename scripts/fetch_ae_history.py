@@ -7,7 +7,7 @@ This version is restricted to dates from 2025-10-14 onward because older
 historical snapshots may use the old simple schema with only hospName/topWait.
 
 Example:
-    python get_ae_english_after_oct14.py --start 20251014 --end 20251031 --output ae_history_detailed.csv
+    python fetch_ae_history.py --start 20251014 --end 20251031 --output ae_history_detailed.csv
 """
 
 from __future__ import annotations

@@ -16,9 +16,9 @@ This is honest inference: the wait-time data is real; the forecast is a model
 prediction with an empirical confidence interval from validation residuals.
 
 Examples:
-    python scripts/realtime_inference.py
-    python scripts/realtime_inference.py --horizons 4 12 --scope per_hospital
-    python scripts/realtime_inference.py --loop --interval 900
+    python scripts/predict_live.py
+    python scripts/predict_live.py --horizons 4 12 --scope per_hospital
+    python scripts/predict_live.py --loop --interval 900
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 # Reuse the exact training-time feature pipeline + model definition.
-from train_ae_forecast_pipeline import (  # noqa: E402
+from train_forecast_models import (  # noqa: E402
     prepare_from_frame,
     build_feature_cols,
     pressure_state,
@@ -51,13 +51,13 @@ from train_ae_forecast_pipeline import (  # noqa: E402
     horizon_label,
     safe_name,
 )
-from get_ae_english_after_oct14 import (  # noqa: E402
+from fetch_ae_history import (  # noqa: E402
     list_versions_chunked,
     download_snapshot,
     flatten_snapshot,
     today_yyyymmdd,
 )
-from get_ae_live_detailed import fetch_snapshot as fetch_live_snapshot  # noqa: E402
+from fetch_ae_live import fetch_snapshot as fetch_live_snapshot  # noqa: E402
 
 DEFAULT_MODELS_DIR = "data/processed/ae_forecast_outputs"
 DEFAULT_OUT_DIR = "data/processed/predictions"
@@ -366,7 +366,7 @@ def run_once(args, device) -> dict:
             "anchor": "Each forecast is anchored on the most recent contiguous window per hospital (see current.as_of).",
             "median_anchor_lag_minutes": median_lag,
             "note": ("The public archive lags the live feed by ~a day, so a cold start anchors on the last "
-                     "archived contiguous window. Run get_ae_live_detailed.py --loop to accumulate live "
+                     "archived contiguous window. Run fetch_ae_live.py --loop to accumulate live "
                      "history and pass --live-csv for forecasts anchored at the true current minute."),
         },
         "system": system,
@@ -404,7 +404,7 @@ def main() -> int:
     parser.add_argument("--global-model", default=None, choices=["lstm", "gru", "bilstm"],
                         help="Force a specific global architecture (scope=global/auto fallback).")
     parser.add_argument("--snapshots", type=int, default=48, help="Recent archive snapshots to seed the window.")
-    parser.add_argument("--live-csv", default=None, help="Optional accumulated live buffer CSV (from get_ae_live_detailed.py --loop) for true current-minute anchoring.")
+    parser.add_argument("--live-csv", default=None, help="Optional accumulated live buffer CSV (from fetch_ae_live.py --loop) for true current-minute anchoring.")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--timeout", type=int, default=30)
     parser.add_argument("--loop", action="store_true", help="Keep serving on an interval.")

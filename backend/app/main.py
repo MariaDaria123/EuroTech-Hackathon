@@ -15,7 +15,7 @@ def _load_predictions() -> dict:
     if not PREDICTIONS_FILE.exists():
         raise HTTPException(
             status_code=503,
-            detail="No forecast available yet. Run scripts/realtime_inference.py first.",
+            detail="No forecast available yet. Run scripts/predict_live.py first.",
         )
     return json.loads(PREDICTIONS_FILE.read_text(encoding="utf-8"))
 
@@ -51,7 +51,7 @@ def get_risk():
 def get_forecast():
     """Latest per-hospital A&E pressure forecast (Layer 1 output).
 
-    Produced by scripts/realtime_inference.py from the real HK HA A&E feed.
+    Produced by scripts/predict_live.py from the real HK HA A&E feed.
     Wait-time data is real; the forecast is a model prediction with empirical
     confidence intervals.
     """

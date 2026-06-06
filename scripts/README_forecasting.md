@@ -3,9 +3,9 @@
 Three scripts make up the real, data-driven core of FlowGuard.
 
 ```
-get_ae_english_after_oct14.py   # fetch historical A&E snapshots (training data)
-train_ae_forecast_pipeline.py   # train forecasters (global + per-hospital)
-realtime_inference.py           # serve live per-hospital forecasts -> JSON
+fetch_ae_history.py   # fetch historical A&E snapshots (training data)
+train_forecast_models.py   # train forecasters (global + per-hospital)
+predict_live.py           # serve live per-hospital forecasts -> JSON
 ```
 
 All wait-time data is real (HK Hospital Authority). See `../HONESTY.md`.
@@ -16,7 +16,7 @@ All wait-time data is real (HK Hospital Authority). See `../HONESTY.md`.
 
 ```bash
 # Full window, parallel download, append+dedupe into the training CSV.
-python scripts/get_ae_english_after_oct14.py \
+python scripts/fetch_ae_history.py \
     --start 20251014 --output data/raw/ae_history_detailed.csv --append --workers 24
 ```
 
@@ -30,10 +30,10 @@ python scripts/get_ae_english_after_oct14.py \
 
 ```bash
 # Global benchmark across horizons (15m / 1h / 2h / 3h) with the GRU:
-python scripts/train_ae_forecast_pipeline.py --models gru --horizons 1 4 8 12
+python scripts/train_forecast_models.py --models gru --horizons 1 4 8 12
 
 # Per-hospital serving models (1h / 2h / 3h):
-python scripts/train_ae_forecast_pipeline.py \
+python scripts/train_forecast_models.py \
     --per-hospital --per-hospital-model gru --skip-global --horizons 4 8 12
 ```
 
@@ -58,10 +58,10 @@ Key design points:
 
 ```bash
 # One-shot: pulls live feed + recent archive tail, forecasts per hospital.
-python scripts/realtime_inference.py --horizons 4 12
+python scripts/predict_live.py --horizons 4 12
 
 # Continuous serving (every 15 min):
-python scripts/realtime_inference.py --horizons 4 12 --loop --interval 900
+python scripts/predict_live.py --horizons 4 12 --loop --interval 900
 ```
 
 - Uses **per-hospital models** by default (`--scope auto`), falling back to the

@@ -13,9 +13,9 @@ This file states exactly what is real, what is simulated, and what we do not cla
   (2025-10-13 → 2026-05-11), ~358k hospital-snapshots, in
   `data/raw/ae_history_detailed.csv`.
 - **Forecasting pipeline.** Trained on the real historical data
-  (`scripts/train_ae_forecast_pipeline.py`). LSTM / GRU / BiLSTM sequence models,
+  (`scripts/train_forecast_models.py`). LSTM / GRU / BiLSTM sequence models,
   plus dedicated per-hospital models.
-- **Live inference.** `scripts/realtime_inference.py` pulls the live feed +
+- **Live inference.** `scripts/predict_live.py` pulls the live feed +
   recent archive tail, applies the identical normalization/feature pipeline, and
   forecasts per hospital. Output: `data/processed/predictions/latest.json`.
 - **Baselines and metrics.** Every model is reported against a naive persistence
