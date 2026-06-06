@@ -300,7 +300,7 @@ export default function LeftSidebar() {
                       <div key={String(key)} className="rounded-lg p-2.5" style={{ background: HK.bg }}>
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-[9px] uppercase tracking-widest font-semibold" style={{ color: HK.muted }}>
-                            +{key} forecast
+                            +{key}{fh?.predicted_at_hour ? <span style={{ color: HK.dim }}> → {fh.predicted_at_hour}</span> : ''}
                           </span>
                           {fh
                             ? <div className="flex items-center gap-1.5">

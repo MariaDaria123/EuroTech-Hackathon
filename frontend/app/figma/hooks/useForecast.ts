@@ -18,6 +18,8 @@ export interface ForecastHorizon {
   model_chosen_std?: number;
   model_alt?: string;
   model_alt_std?: number;
+  predicted_at_hour?: string;  // e.g. "01:45"
+  predicted_at_time?: string;  // e.g. "14/10/2025 01:45"
 }
 
 export interface HospitalForecast {

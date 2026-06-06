@@ -366,7 +366,9 @@ function HospitalCard({ hosp, onClose }: { hosp: MapHospital; onClose: () => voi
               return (
                 <div key={key} className="rounded-lg p-2.5" style={{ background: HK.bg }}>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[9px] uppercase tracking-widest font-semibold" style={{ color: HK.muted }}>+{key}</span>
+                    <span className="text-[9px] uppercase tracking-widest font-semibold" style={{ color: HK.muted }}>
+                      +{key}{fh.predicted_at_hour ? <span style={{ color: HK.dim }}> → {fh.predicted_at_hour}</span> : ''}
+                    </span>
                     <div className="flex items-center gap-1.5">
                       <span className="text-[12px] font-mono font-bold" style={{ color: fc }}>{fh.predicted_minutes} min</span>
                       <span className="text-[9px] px-1.5 py-0.5 rounded font-bold" style={{ background: `${fc}20`, color: fc }}>{STATE_LABEL[fh.predicted_state]}</span>

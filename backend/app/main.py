@@ -111,27 +111,35 @@ def _build_payload(step: int) -> dict:
         forecasts: dict = {}
 
         for label, ahead in [("1h", 4), ("3h", 12)]:
+            fi = step + ahead
+            # Predicted timestamp for this horizon
+            pred_ts   = _timestamps[fi] if fi < len(_timestamps) else None
+            pred_hour = f"{pred_ts.hour:02d}:{pred_ts.minute:02d}" if pred_ts else None
+            pred_time = _fmt(pred_ts) if pred_ts else None
+
             if label in ml_h:
-                forecasts[label] = ml_h[label]
-            else:
+                entry = dict(ml_h[label])
+                entry["predicted_at_hour"] = pred_hour
+                entry["predicted_at_time"] = pred_time
+                forecasts[label] = entry
+            elif pred_ts is not None:
                 # CSV look-ahead fallback until first ML run completes
-                fi = step + ahead
-                if fi < len(_timestamps):
-                    fts = _timestamps[fi]
-                    fv  = _grouped.get(fts, {}).get(hospital, cur_val)
-                    delta = round(fv - cur_val, 1)
-                    forecasts[label] = {
-                        "horizon_minutes":      ahead * 15,
-                        "predicted_minutes":    round(fv, 1),
-                        "predicted_state":      _pstate(fv),
-                        "delta_vs_now_minutes": delta,
-                        "trend":  "rising" if delta > 2 else ("falling" if delta < -2 else "stable"),
-                        "ci80_lower_minutes":   round(fv, 1),
-                        "ci80_upper_minutes":   round(fv, 1),
-                        "confidence":           "high",
-                        "model_chosen":         "historical-look-ahead",
-                        "model_chosen_std":     0.0,
-                    }
+                fv    = _grouped.get(pred_ts, {}).get(hospital, cur_val)
+                delta = round(fv - cur_val, 1)
+                forecasts[label] = {
+                    "horizon_minutes":      ahead * 15,
+                    "predicted_minutes":    round(fv, 1),
+                    "predicted_state":      _pstate(fv),
+                    "delta_vs_now_minutes": delta,
+                    "trend":  "rising" if delta > 2 else ("falling" if delta < -2 else "stable"),
+                    "ci80_lower_minutes":   round(fv, 1),
+                    "ci80_upper_minutes":   round(fv, 1),
+                    "confidence":           "high",
+                    "model_chosen":         "historical-look-ahead",
+                    "model_chosen_std":     0.0,
+                    "predicted_at_hour":    pred_hour,
+                    "predicted_at_time":    pred_time,
+                }
 
         hospitals_out.append({
             "hospital": hospital,
@@ -289,6 +297,7 @@ def _load_models():
     """Load GRU + BT models for 1h and 3h in a background thread."""
     global _ml_horizon_models, _ml_horizon_compare, _ml_baselines
     global _ml_lookback, _ml_feat_cols, _ml_ready
+    global _step_idx, _payload
 
     if not _ML_AVAILABLE:
         return
@@ -326,12 +335,21 @@ def _load_models():
         _ml_lookback        = lookback
         _ml_feat_cols       = feat_cols
         _ml_ready           = True
+
+        # Skip past the warmup window so the first step served already has GRU forecasts.
+        # need = lookback + 16 (same formula as replay_history.py).
+        warmup = (lookback or 8) + 16
+        with _lock:
+            if _step_idx < warmup and len(_timestamps) > warmup:
+                _step_idx = warmup
+                _payload  = _build_payload(_step_idx)
+                print(f"[FlowGuard] Skipped warmup — starting at step {warmup + 1}", flush=True)
+            step = _step_idx
+
         print(f"[FlowGuard] ML models ready — horizons {list(hm.keys())}, "
-              f"lookback {lookback}, compare {'yes' if hc else 'no'}", flush=True)
+              f"lookback {lookback}, warmup {warmup}, compare {'yes' if hc else 'no'}", flush=True)
 
         # Kick off first inference immediately for both horizons
-        with _lock:
-            step = _step_idx
         _ml_executor.submit(_run_ml_for_step, step, ["1h", "3h"])
 
     except Exception as e:
