@@ -218,9 +218,9 @@ def _run_ml_for_step(step: int, horizon_labels: list[str]):
             for lbl, fdata in h["forecasts"].items():
                 _ml_forecasts[hosp][lbl] = fdata
 
-    # Rebuild payload now that fresh ML forecasts are cached
+    # Rebuild with current step (not inference step — inference may have taken >1 interval)
     with _lock:
-        _payload = _build_payload(step)
+        _payload = _build_payload(_step_idx)
 
     labels_str = "+".join(horizon_labels)
     print(f"[FlowGuard] ML {labels_str} updated @ step {step + 1}", flush=True)
@@ -242,7 +242,7 @@ def _replay_loop():
             to_run = []
             if step % 2 == 0:
                 to_run.append("1h")
-            if step % 3 == 0:
+            if step % 4 == 0:
                 to_run.append("3h")
             if to_run:
                 _ml_executor.submit(_run_ml_for_step, step, to_run)
