@@ -54,6 +54,66 @@ Key design points:
 - Each checkpoint is **self-describing**: it stores feature list, scalers,
   hospital map, and the validation residual std (for live confidence intervals).
 
+## 2b. Train boosted trees
+
+```bash
+# Delta-first boosted-tree benchmark on the same 1h / 3h targets:
+python scripts/train_boosted_tree_models.py --horizons 4 12
+```
+
+What this path changes:
+- Reuses the **same preprocessing and evaluation metrics** as the neural models.
+- Uses the **final engineered step** of each valid sequence as a tabular row.
+- Adds explicit **delta features** for every wait-time channel:
+  - `*_delta_15m`
+  - `*_delta_30m`
+- Predicts the **future delta by default** (`future wait - current wait`), then
+  reconstructs the absolute forecast for MAE / state metrics.
+
+How we test it:
+- We keep the same **chronological train / validation / test split** as the
+  neural pipeline for apples-to-apples comparison.
+- We still score against the **naive persistence baseline**.
+- We export both **overall metrics** and **per-hospital metrics** so we can see
+  where the tree helps and where it struggles.
+
+Outputs under `data/processed/boosted_tree_outputs/<horizon>/`:
+- `model_metrics.csv|json`: overall MAE / RMSE / state accuracy / direction accuracy
+- `per_hospital_metrics.csv|json`: same metrics split by hospital
+- `test_predictions.csv`: row-level actual vs prediction, including:
+  - `actual_delta_minutes`
+  - `predicted_delta_minutes`
+  - `delta_error_minutes`
+- `models/hist_gradient_boosting.pkl`: model + metadata
+- `plots/`: predicted-vs-actual, confusion matrix, per-hospital MAE chart
+
+## 2c. Train recall-focused boosted trees
+
+```bash
+# Separate variant tuned to catch rise/fall events more aggressively:
+python scripts/train_boosted_tree_recall_models.py --horizons 4 12
+```
+
+What changes versus the base boosted tree:
+- The original model is preserved and can be archived under a versioned folder.
+- This new variant trains a **direction classifier** first:
+  - `fall`
+  - `no_change`
+  - `rise`
+- It then trains separate **magnitude regressors** for rises and falls.
+- Rise and fall events get **heavier training weights**, and their probabilities
+  can be boosted slightly at decision time to improve recall.
+
+Outputs stay the same shape as the base boosted tree:
+- `model_metrics.csv|json`
+- `per_hospital_metrics.csv|json`
+- `test_predictions.csv`
+- model artifact under `models/`
+- plots under `plots/`
+
+Default output folder:
+- `data/processed/boosted_tree_recall_outputs/`
+
 ## 3. Live per-hospital inference
 
 ```bash
