@@ -145,19 +145,18 @@ function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
 
   const cfg = {
     low: {
-      outer: 28, marker: 22, r: 6, bw: '1.5px', svgSize: 10,
+      outer: 28, marker: 22, bw: '1.5px', svgSize: 10,
       bodyStyle: `opacity:0.60;border-color:${c}60;background:${HK.surface}cc;box-shadow:0 0 4px ${c}25;`,
       aura: '',
     },
     moderate: {
-      outer: 36, marker: 27, r: 7, bw: '2px', svgSize: 12,
+      outer: 36, marker: 27, bw: '2px', svgSize: 12,
       bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 12px ${c}55,0 1px 4px #0007;`,
       aura: '',
     },
     high: {
-      outer: 58, marker: 32, r: 8, bw: '2.5px', svgSize: 14,
+      outer: 58, marker: 32, bw: '2.5px', svgSize: 14,
       bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 20px ${c}80,0 2px 8px #0009;`,
-      // Soft breathing aura — circular blob, no hard edge
       aura: `
         <div style="position:absolute;width:54px;height:54px;border-radius:50%;
           box-shadow:0 0 22px 10px ${c}45;pointer-events:none;
@@ -165,9 +164,8 @@ function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
       `,
     },
     critical: {
-      outer: 76, marker: 36, r: 9, bw: '3px', svgSize: 16,
+      outer: 76, marker: 36, bw: '3px', svgSize: 16,
       bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 28px ${c}95,0 2px 10px #000a;`,
-      // Inner breathing glow + two diffuse expanding waves
       aura: `
         <div style="position:absolute;width:66px;height:66px;border-radius:50%;
           box-shadow:0 0 32px 14px ${c}60;pointer-events:none;
@@ -198,7 +196,7 @@ function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
           position:relative;z-index:1;
           width:${cfg.marker}px;height:${cfg.marker}px;
           border:${cfg.bw} solid;
-          border-radius:${cfg.r}px;
+          border-radius:50%;
           display:flex;align-items:center;justify-content:center;
           cursor:pointer;transition:transform .15s;
           ${cfg.bodyStyle}
