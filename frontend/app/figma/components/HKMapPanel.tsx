@@ -128,18 +128,84 @@ function districtLabelIcon(en: string, size: string) {
 }
 
 // ─── Map marker icons ─────────────────────────────────────────────────────────
-function hospitalIcon(state: PressureState, selected: boolean) {
+//
+// Visual hierarchy (weather-risk style):
+//   low      → small, muted, no glow  — does not compete with elevated hospitals
+//   moderate → normal size, visible
+//   high     → larger, strong glow + static outer ring
+//   critical → largest, intense glow + TWO pulsing rings (urgent feel)
+//
+// CSS keyframes are injected once into <head> (see useEffect in component).
+
+function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
   const c = STATE_COLOR[state];
-  const ring = selected ? `box-shadow:0 0 0 2px ${c},0 0 14px ${c}60;` : '';
+  const sel = selected;
+
+  // Per-state sizing and glow config
+  const cfg = {
+    low: {
+      outer: 26, marker: 22, r: 6, bw: '1.5px', svgSize: 10,
+      bodyStyle: `opacity:0.52;border-color:${c}70;background:${HK.surface}cc;`,
+      rings: '',
+    },
+    moderate: {
+      outer: 34, marker: 27, r: 7, bw: '2px', svgSize: 12,
+      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 8px ${c}38;`,
+      rings: '',
+    },
+    high: {
+      outer: 50, marker: 31, r: 8, bw: '2.5px', svgSize: 14,
+      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 18px ${c}70,0 2px 8px #0009;`,
+      rings: `
+        <div style="position:absolute;width:45px;height:45px;border-radius:11px;border:2px solid ${c}55;box-shadow:0 0 10px ${c}40;pointer-events:none;"></div>
+      `,
+    },
+    critical: {
+      outer: 62, marker: 36, r: 9, bw: '3px', svgSize: 16,
+      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 26px ${c}85,0 2px 10px #000a;`,
+      rings: `
+        <div style="position:absolute;width:50px;height:50px;border-radius:13px;border:2.5px solid ${c}75;box-shadow:0 0 14px ${c}55;pointer-events:none;"></div>
+        <div style="position:absolute;width:50px;height:50px;border-radius:13px;border:2px solid ${c}60;animation:fg-pulse 1.9s ease-out infinite;pointer-events:none;"></div>
+        <div style="position:absolute;width:50px;height:50px;border-radius:13px;border:2px solid ${c}40;animation:fg-pulse 1.9s ease-out 0.65s infinite;pointer-events:none;"></div>
+      `,
+    },
+  }[state];
+
+  const half = cfg.outer / 2;
+  const selStyle = sel
+    ? `transform:scale(1.18);box-shadow:0 0 0 2px ${c},0 0 22px ${c}90,0 2px 10px #000a;`
+    : '';
+
   return L.divIcon({
     className: '',
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
-    html: `<div style="width:36px;height:36px;background:${HK.surface};border:2px solid ${c};border-radius:7px;display:flex;align-items:center;justify-content:center;${ring}cursor:pointer;${selected ? 'transform:scale(1.2);' : ''}transition:transform .15s;">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round"><path d="M12 2v20M2 12h20"/></svg>
-    </div>`,
+    iconSize:   [cfg.outer, cfg.outer],
+    iconAnchor: [half, half],
+    html: `
+      <div style="position:relative;width:${cfg.outer}px;height:${cfg.outer}px;display:flex;align-items:center;justify-content:center;">
+        ${cfg.rings}
+        <div style="
+          position:relative;z-index:1;
+          width:${cfg.marker}px;height:${cfg.marker}px;
+          border:${cfg.bw} solid;
+          border-radius:${cfg.r}px;
+          display:flex;align-items:center;justify-content:center;
+          cursor:pointer;transition:transform .15s;
+          ${cfg.bodyStyle}
+          ${selStyle}
+        ">
+          <svg width="${cfg.svgSize}" height="${cfg.svgSize}" viewBox="0 0 24 24" fill="none"
+               stroke="${c}" stroke-width="2.8" stroke-linecap="round">
+            <path d="M12 2v20M2 12h20"/>
+          </svg>
+        </div>
+      </div>`,
   });
 }
+
+// ─── Feature flags ────────────────────────────────────────────────────────────
+// Set STREET_VIEW_ENABLED = true when connected to real street-level imagery.
+// All street-view code is preserved below so it can be re-activated in one change.
+const STREET_VIEW_ENABLED = false;
 
 function ambulanceIcon(status: string, selected: boolean) {
   const c = status === 'Available' ? HK.green : status === 'En route' ? HK.blue : status === 'Transporting' ? HK.purple : HK.muted;
@@ -166,6 +232,10 @@ function incidentIcon(severity: string, selected: boolean) {
   });
 }
 
+// ─── Street View helpers — preserved, gated by STREET_VIEW_ENABLED flag ─────────
+// Set STREET_VIEW_ENABLED = true to re-activate. Code is active but never called
+// while the flag is false, preventing any undefined-variable runtime errors.
+
 function svDotIcon() {
   return L.divIcon({
     className: '',
@@ -184,7 +254,7 @@ function nearestScene(lat: number, lng: number): StreetViewScene {
   return best;
 }
 
-// ─── Street view panel ────────────────────────────────────────────────────────
+// ─── Street View panel — preserved, gated by STREET_VIEW_ENABLED ─────────────
 function StreetViewPanel({ scene, onClose }: { scene: StreetViewScene; onClose: () => void }) {
   const [idx, setIdx] = useState(0);
   const [fading, setFading] = useState(false);
@@ -459,6 +529,20 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
   // Heatmap is always enabled — not a user toggle
   useEffect(() => { heatEnabledRef.current = true; }, []);
 
+  // Inject marker animation keyframes once into <head>
+  useEffect(() => {
+    if (document.getElementById('fg-pressure-css')) return;
+    const s = document.createElement('style');
+    s.id = 'fg-pressure-css';
+    s.textContent = `
+      @keyframes fg-pulse {
+        0%   { transform: scale(0.95); opacity: 0.85; }
+        100% { transform: scale(2.6);  opacity: 0;    }
+      }
+    `;
+    document.head.appendChild(s);
+  }, []);
+
   // Update heatmap points whenever forecast changes
   useEffect(() => {
     heatPointsRef.current = mapHospitals.map(h => ({ lat: h.lat, lng: h.lng, minutes: h.forecast.current.minutes }));
@@ -570,27 +654,34 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
     linesRef.current.forEach(l => l.remove());   linesRef.current   = [];
 
     if (layers.hospitals) {
+      // zIndexOffset reflects pressure: critical hospitals stack on top of lower ones
+      const zByState: Record<PressureState, number> = { low: 100, moderate: 200, high: 350, critical: 500 };
       for (const h of mapHospitals) {
         const sel = selected?.kind === 'hospital' && selected.name === h.name;
         markersRef.current.push(
-          L.marker([h.lat, h.lng], { icon: hospitalIcon(h.forecast.current.state, sel), zIndexOffset: 400 })
+          L.marker([h.lat, h.lng], {
+            icon: hospitalIcon(h.forecast.current.state, sel),
+            zIndexOffset: zByState[h.forecast.current.state],
+          })
             .addTo(map)
             .on('click', () => setSelected(s => s?.kind === 'hospital' && s.name === h.name ? null : { kind: 'hospital', name: h.name }))
         );
       }
     }
-    // Ambulances: kept in hkData.ts for future routing simulation use — not rendered now
-    // Incidents:  kept in hkData.ts for future routing simulation use — not rendered now
-    if (!svMode) {
-      for (const sv of streetViewScenes) {
+    // Ambulances: kept in hkData.ts for future routing simulation — not rendered now
+    // Incidents:  kept in hkData.ts for future routing simulation — not rendered now
+
+    // Street view dots — gated; re-enable by setting STREET_VIEW_ENABLED = true
+    if (STREET_VIEW_ENABLED /* && !svMode */) {
+      /* for (const sv of streetViewScenes) {
         markersRef.current.push(
           L.marker([sv.lat, sv.lng], { icon: svDotIcon(), zIndexOffset: 200 })
             .addTo(map)
             .on('click', (e) => { L.DomEvent.stopPropagation(e); setSvScene(sv); })
         );
-      }
+      } */
     }
-  }, [ready, layers.hospitals, selected, svMode, mapHospitals]);
+  }, [ready, layers.hospitals, selected, mapHospitals]);
 
   // ── District labels ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -603,16 +694,19 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
     }
   }, [ready, layers.districtLabels]);
 
-  // ── Street view click ──────────────────────────────────────────────────────
-  useEffect(() => {
+  // ── Street view click — disabled (STREET_VIEW_ENABLED = false) ───────────────
+  // Re-enable by setting STREET_VIEW_ENABLED = true above.
+  /* useEffect(() => {
+    if (!STREET_VIEW_ENABLED) return;
     const map = mapRef.current;
     if (!map) return;
     const h = (e: L.LeafletMouseEvent) => { if (svMode) { setSvScene(nearestScene(e.latlng.lat, e.latlng.lng)); setSvMode(false); } };
     map.on('click', h);
     return () => { map.off('click', h); };
   }, [svMode]);
-
-  useEffect(() => { if (containerRef.current) containerRef.current.style.cursor = svMode ? 'crosshair' : ''; }, [svMode]);
+  useEffect(() => {
+    if (containerRef.current) containerRef.current.style.cursor = svMode ? 'crosshair' : '';
+  }, [svMode]); */
 
   const flyTo = (lat: number, lng: number, z = 16) => mapRef.current?.flyTo([lat, lng], z, { duration: 1.2 });
 
@@ -682,10 +776,13 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
           style={showLayers ? { background: `${HK.cyan}30`, border: `1px solid ${HK.cyan}80`, color: HK.cyan, backdropFilter: 'blur(16px)' } : { background: `${HK.surface}E0`, border: `1px solid ${HK.border2}`, color: HK.text, backdropFilter: 'blur(16px)' }}>
           <Layers className="w-4 h-4" /><span>Layers</span>
         </button>
-        <button onClick={() => { setSvMode(m => !m); setSvScene(null); }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors shadow-lg"
-          style={svMode ? { background: HK.cyan, border: `1px solid ${HK.cyan}`, color: '#000', backdropFilter: 'blur(16px)' } : { background: `${HK.surface}E0`, border: `1px solid ${HK.border2}`, color: HK.text, backdropFilter: 'blur(16px)' }}>
-          <Eye className="w-4 h-4" /><span>Street View</span>
-        </button>
+        {/* Street View button — shown only when STREET_VIEW_ENABLED */}
+        {STREET_VIEW_ENABLED && (
+          <button onClick={() => { setSvMode(m => !m); setSvScene(null); }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors shadow-lg"
+            style={svMode ? { background: HK.cyan, border: `1px solid ${HK.cyan}`, color: '#000', backdropFilter: 'blur(16px)' } : { background: `${HK.surface}E0`, border: `1px solid ${HK.border2}`, color: HK.text, backdropFilter: 'blur(16px)' }}>
+            <Eye className="w-4 h-4" /><span>Street View</span>
+          </button>
+        )}
         {/* Heatmap is always on — not a toggle */}
       </div>
 
@@ -777,8 +874,9 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
         </div>
       </div>
 
+      {/* Street View active banner — only shown when STREET_VIEW_ENABLED */}
       <AnimatePresence>
-        {svMode && (
+        {STREET_VIEW_ENABLED && svMode && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}
             className="absolute bottom-8 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2.5 px-5 py-2.5 rounded-full shadow-2xl text-sm font-semibold"
             style={{ background: `${HK.cyan}E8`, color: '#000', backdropFilter: 'blur(12px)' }}>
@@ -814,7 +912,8 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
         © OpenStreetMap contributors · CartoDB
       </div>
 
-      <AnimatePresence>{svScene && <StreetViewPanel scene={svScene} onClose={() => setSvScene(null)} />}</AnimatePresence>
+      {/* StreetViewPanel — only mounts when STREET_VIEW_ENABLED */}
+      <AnimatePresence>{STREET_VIEW_ENABLED && svScene && <StreetViewPanel scene={svScene} onClose={() => setSvScene(null)} />}</AnimatePresence>
     </div>
   );
 }
