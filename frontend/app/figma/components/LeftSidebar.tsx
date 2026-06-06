@@ -144,11 +144,11 @@ export default function LeftSidebar() {
             {isRefreshing && <RefreshCw className="w-3 h-3 animate-spin" style={{ color: HK.muted }} />}
             <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded"
               style={{
-                background: isReplay ? `${HK.orange}20` : `${HK.cyan}15`,
-                color: isReplay ? HK.orange : HK.cyan,
-                border: `1px solid ${isReplay ? HK.orange : HK.cyan}40`,
+                background: `${HK.orange}20`,
+                color: HK.orange,
+                border: `1px solid ${HK.orange}40`,
               }}>
-              {isReplay ? 'REPLAY' : 'LIVE'}
+              REPLAY
             </span>
           </div>
         </div>
@@ -352,7 +352,7 @@ export default function LeftSidebar() {
           t3p95 · Cat 3 semi-urgent · {data.horizons.map(h => `+${h}`).join(' ')}
         </span>
         <span className="text-[9px] font-mono" style={{ color: HK.dim }}>
-          {isReplay ? 'historical' : 'live'} · refresh 30s
+          historical · refresh 30s
         </span>
       </div>
     </div>

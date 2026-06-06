@@ -153,7 +153,7 @@ export default function BottomPanel() {
                 {data?.hospitals[0]?.model ?? '—'}
               </div>
               <div className="text-[9px] mt-1" style={{ color: HK.dim }}>
-                {data?.is_live ? '● Real HK HA data (live)' : '○ Cached / offline'}
+                ● Historical HK HA data (replay)
               </div>
             </div>
           </motion.div>

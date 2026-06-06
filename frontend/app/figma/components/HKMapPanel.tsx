@@ -3,8 +3,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Search, Layers, X, ChevronLeft, ChevronRight, Navigation2,
-  Plus, Minus, Eye, AlertTriangle, Activity,
+  Layers, X, ChevronLeft, ChevronRight, Navigation2,
+  Plus, Minus, Eye, Activity,
   Compass, LocateFixed, Flame,
 } from 'lucide-react';
 import { hkAmbulances, hkIncidents, streetViewScenes, type HKIncident, type StreetViewScene } from '../data/hkData';
@@ -129,51 +129,62 @@ function districtLabelIcon(en: string, size: string) {
 
 // ─── Map marker icons ─────────────────────────────────────────────────────────
 //
-// Visual hierarchy (weather-risk style):
-//   low      → small, muted, no glow  — does not compete with elevated hospitals
-//   moderate → normal size, visible
-//   high     → larger, strong glow + static outer ring
-//   critical → largest, intense glow + TWO pulsing rings (urgent feel)
+// Visual hierarchy (weather-alert aura style):
+//   low      → small, muted, no aura
+//   moderate → normal size, soft inner glow
+//   high     → larger marker, breathing aura glow (soft blob, no hard ring)
+//   critical → largest, strong aura + two expanding diffuse waves (urgent feel)
 //
+// The "aura" is a box-shadow glow on a circular div — much softer than a hard
+// border ring. Animations use scale+opacity to mimic weather-intensity rings.
 // CSS keyframes are injected once into <head> (see useEffect in component).
 
 function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
   const c = STATE_COLOR[state];
   const sel = selected;
 
-  // Per-state sizing and glow config
   const cfg = {
     low: {
-      outer: 26, marker: 22, r: 6, bw: '1.5px', svgSize: 10,
-      bodyStyle: `opacity:0.52;border-color:${c}70;background:${HK.surface}cc;`,
-      rings: '',
+      outer: 28, marker: 22, r: 6, bw: '1.5px', svgSize: 10,
+      bodyStyle: `opacity:0.60;border-color:${c}60;background:${HK.surface}cc;box-shadow:0 0 4px ${c}25;`,
+      aura: '',
     },
     moderate: {
-      outer: 34, marker: 27, r: 7, bw: '2px', svgSize: 12,
-      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 8px ${c}38;`,
-      rings: '',
+      outer: 36, marker: 27, r: 7, bw: '2px', svgSize: 12,
+      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 12px ${c}55,0 1px 4px #0007;`,
+      aura: '',
     },
     high: {
-      outer: 50, marker: 31, r: 8, bw: '2.5px', svgSize: 14,
-      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 18px ${c}70,0 2px 8px #0009;`,
-      rings: `
-        <div style="position:absolute;width:45px;height:45px;border-radius:11px;border:2px solid ${c}55;box-shadow:0 0 10px ${c}40;pointer-events:none;"></div>
+      outer: 58, marker: 32, r: 8, bw: '2.5px', svgSize: 14,
+      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 20px ${c}80,0 2px 8px #0009;`,
+      // Soft breathing aura — circular blob, no hard edge
+      aura: `
+        <div style="position:absolute;width:54px;height:54px;border-radius:50%;
+          box-shadow:0 0 22px 10px ${c}45;pointer-events:none;
+          animation:fg-aura-breathe 3s ease-in-out infinite;"></div>
       `,
     },
     critical: {
-      outer: 62, marker: 36, r: 9, bw: '3px', svgSize: 16,
-      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 26px ${c}85,0 2px 10px #000a;`,
-      rings: `
-        <div style="position:absolute;width:50px;height:50px;border-radius:13px;border:2.5px solid ${c}75;box-shadow:0 0 14px ${c}55;pointer-events:none;"></div>
-        <div style="position:absolute;width:50px;height:50px;border-radius:13px;border:2px solid ${c}60;animation:fg-pulse 1.9s ease-out infinite;pointer-events:none;"></div>
-        <div style="position:absolute;width:50px;height:50px;border-radius:13px;border:2px solid ${c}40;animation:fg-pulse 1.9s ease-out 0.65s infinite;pointer-events:none;"></div>
+      outer: 76, marker: 36, r: 9, bw: '3px', svgSize: 16,
+      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 28px ${c}95,0 2px 10px #000a;`,
+      // Inner breathing glow + two diffuse expanding waves
+      aura: `
+        <div style="position:absolute;width:66px;height:66px;border-radius:50%;
+          box-shadow:0 0 32px 14px ${c}60;pointer-events:none;
+          animation:fg-aura-breathe 2.4s ease-in-out infinite;"></div>
+        <div style="position:absolute;width:66px;height:66px;border-radius:50%;
+          box-shadow:0 0 20px 8px ${c}40;pointer-events:none;
+          animation:fg-aura-expand 2.6s ease-out infinite;"></div>
+        <div style="position:absolute;width:66px;height:66px;border-radius:50%;
+          box-shadow:0 0 14px 5px ${c}25;pointer-events:none;
+          animation:fg-aura-expand 2.6s ease-out 1.3s infinite;"></div>
       `,
     },
   }[state];
 
   const half = cfg.outer / 2;
   const selStyle = sel
-    ? `transform:scale(1.18);box-shadow:0 0 0 2px ${c},0 0 22px ${c}90,0 2px 10px #000a;`
+    ? `transform:scale(1.18);box-shadow:0 0 0 2px ${c},0 0 26px ${c}95,0 2px 10px #000a !important;`
     : '';
 
   return L.divIcon({
@@ -182,7 +193,7 @@ function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
     iconAnchor: [half, half],
     html: `
       <div style="position:relative;width:${cfg.outer}px;height:${cfg.outer}px;display:flex;align-items:center;justify-content:center;">
-        ${cfg.rings}
+        ${cfg.aura}
         <div style="
           position:relative;z-index:1;
           width:${cfg.marker}px;height:${cfg.marker}px;
@@ -479,7 +490,7 @@ const TILES = {
 interface HKMapPanelProps { tileMode?: 'dark' | 'satellite'; }
 
 export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
-  const { data: forecast, justUpdated } = useForecast(30_000);
+  const { data: forecast, justUpdated, secondsSinceUpdate } = useForecast(30_000);
 
   // Build map hospitals from real forecast + known locations
   const mapHospitals: MapHospital[] = React.useMemo(() => {
@@ -519,7 +530,6 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
     hospitals: true, ambulances: true, incidents: true,
     routes: true, districtLabels: true,
   });
-  const [searchQuery, setSearchQuery] = useState('');
   const [zoom, setZoom]               = useState(13);
   const [ready, setReady]             = useState(false);
 
@@ -535,9 +545,15 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
     const s = document.createElement('style');
     s.id = 'fg-pressure-css';
     s.textContent = `
-      @keyframes fg-pulse {
-        0%   { transform: scale(0.95); opacity: 0.85; }
-        100% { transform: scale(2.6);  opacity: 0;    }
+      /* Soft aura breathe — scale gently in/out like a weather-intensity glow */
+      @keyframes fg-aura-breathe {
+        0%, 100% { opacity: 0.45; transform: scale(0.90); }
+        50%       { opacity: 1.00; transform: scale(1.10); }
+      }
+      /* Expanding wave — diffuse ring grows outward and fades, no hard edge */
+      @keyframes fg-aura-expand {
+        0%   { opacity: 0.80; transform: scale(0.80); }
+        100% { opacity: 0.00; transform: scale(1.85); }
       }
     `;
     document.head.appendChild(s);
@@ -710,65 +726,15 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
 
   const flyTo = (lat: number, lng: number, z = 16) => mapRef.current?.flyTo([lat, lng], z, { duration: 1.2 });
 
-  const searchResults: (MapHospital | HKIncident)[] = searchQuery.length > 1
-    ? [...mapHospitals.filter(h => h.name.toLowerCase().includes(searchQuery.toLowerCase()) || h.nameZh.includes(searchQuery)),
-       ...hkIncidents.filter(i => i.locationName.toLowerCase().includes(searchQuery.toLowerCase()))].slice(0, 5)
-    : [];
-
   // Pressure summary from real data
   const critCount  = mapHospitals.filter(h => h.forecast.current.state === 'critical').length;
   const highCount  = mapHospitals.filter(h => h.forecast.current.state === 'high').length;
   const stableCount = mapHospitals.length - critCount - highCount;
 
   return (
-    <div className="flex-1 relative overflow-hidden" style={{ background: HK.bg, minHeight: 0 }}>
+    <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: HK.bg, minHeight: 0 }}>
       {/* Leaflet canvas */}
       <div ref={containerRef} className="absolute inset-0" style={{ zIndex: 0 }} />
-
-      {/* Search */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] w-full max-w-md px-4">
-        <div className="relative">
-          <div className="flex items-center gap-2 rounded-xl px-3 shadow-2xl" style={{ background: `${HK.surface}F0`, border: `1px solid ${HK.border2}`, backdropFilter: 'blur(16px)' }}>
-            <Search className="w-4 h-4 shrink-0" style={{ color: HK.muted }} />
-            <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search hospitals, locations…"
-              className="flex-1 bg-transparent py-2.5 text-sm outline-none placeholder-slate-500" style={{ color: HK.text }} />
-            {searchQuery && <button onClick={() => setSearchQuery('')} style={{ color: HK.muted }}><X className="w-3.5 h-3.5" /></button>}
-          </div>
-          <AnimatePresence>
-            {searchResults.length > 0 && (
-              <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-                className="absolute top-full mt-1.5 left-0 right-0 rounded-xl shadow-2xl overflow-hidden"
-                style={{ background: `${HK.surface}F8`, border: `1px solid ${HK.border2}`, backdropFilter: 'blur(16px)' }}>
-                {searchResults.map((r) => {
-                  const isHosp = 'forecast' in r;
-                  const hosp   = isHosp ? (r as MapHospital) : null;
-                  const inc    = !isHosp ? (r as HKIncident) : null;
-                  const c      = hosp ? STATE_COLOR[hosp.forecast.current.state] : HK.orange;
-                  return (
-                    <button key={isHosp ? hosp!.name : inc!.id} onClick={() => {
-                      setSearchQuery('');
-                      flyTo(r.lat, r.lng);
-                      if (hosp) setSelected({ kind: 'hospital', name: hosp.name });
-                      else      setSelected({ kind: 'incident',  id:   inc!.id  });
-                    }} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-white/5" style={{ borderBottom: `1px solid ${HK.border}` }}>
-                      {hosp
-                        ? <div className="w-5 h-5 rounded flex items-center justify-center shrink-0" style={{ background: `${c}20`, border: `1px solid ${c}60` }}>
-                            <div className="w-2 h-2 rounded-sm" style={{ background: c }} />
-                          </div>
-                        : <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: HK.orange }} />
-                      }
-                      <div>
-                        <div className="text-sm text-white">{hosp?.name ?? inc?.locationName}</div>
-                        <div className="text-[10px]" style={{ color: HK.muted }}>{hosp?.district ?? inc?.locationNameZh}</div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
 
       {/* Top-right toolbar */}
       <div className="absolute top-3 right-4 z-[1000] flex items-center gap-2">
@@ -793,7 +759,7 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
       </AnimatePresence>
 
       {/* Top-left KPI bar (real data) */}
-      <div className="absolute top-3 left-4 z-[1000] flex flex-col gap-2">
+      <div className="absolute top-3 left-4 z-[1000] flex flex-col gap-2" style={{ maxWidth: 260 }}>
         <motion.div
           animate={justUpdated ? { boxShadow: [`0 0 0px #00A3E000`, `0 0 18px #00A3E080`, `0 0 0px #00A3E000`] } : {}}
           transition={{ duration: 1.2 }}
@@ -802,10 +768,13 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
           <div className="flex items-center justify-between mb-2">
             <div className="text-[9px] font-semibold uppercase tracking-widest" style={{ color: HK.cyan }}>Hospitals by ED pressure now</div>
             {forecast && (
-              <div className="flex items-center gap-1 text-[8px] font-mono" style={{ color: forecast.is_live ? HK.cyan : HK.muted }}>
-                {forecast.is_live
-                  ? <><span className="w-1.5 h-1.5 rounded-full animate-pulse inline-block" style={{ background: HK.cyan }} /> LIVE</>
-                  : <><span className="w-1.5 h-1.5 rounded-full inline-block opacity-50" style={{ background: HK.muted }} /> OFFLINE</>}
+              <div className="flex items-center gap-1 text-[8px] font-mono" style={{ color: HK.orange }}>
+                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: HK.orange, opacity: 0.8 }} />
+                {forecast.replay_step_index
+                  ? forecast.replay_total_steps
+                    ? `${forecast.replay_step_index}/${forecast.replay_total_steps}`
+                    : `Step ${forecast.replay_step_index}`
+                  : 'REPLAY'}
               </div>
             )}
           </div>
@@ -827,8 +796,24 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
           </div>
         </motion.div>
 
+        {/* Replay status chip */}
+        {forecast?.replay_simulated_time && (
+          <div className="rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2"
+            style={{ background: `${HK.surface}E8`, border: `1px solid ${HK.border2}`, backdropFilter: 'blur(12px)' }}>
+            <div className="flex items-center gap-1.5">
+              <Flame className="w-3 h-3 shrink-0" style={{ color: HK.orange }} />
+              <span className="text-[9px] font-mono font-semibold" style={{ color: HK.orange }}>
+                {forecast.replay_simulated_time}
+              </span>
+            </div>
+            <span className="text-[8px] font-mono" style={{ color: HK.dim }}>
+              {secondsSinceUpdate < 60 ? `${secondsSinceUpdate}s ago` : `${Math.floor(secondsSinceUpdate / 60)}m ago`}
+            </span>
+          </div>
+        )}
+
         {/* Hospital list */}
-        <div className="rounded-xl shadow-lg overflow-hidden" style={{ background: `${HK.surface}F0`, border: `1px solid ${HK.border2}`, backdropFilter: 'blur(16px)', maxHeight: 240 }}>
+        <div className="rounded-xl shadow-lg overflow-hidden" style={{ background: `${HK.surface}F0`, border: `1px solid ${HK.border2}`, backdropFilter: 'blur(16px)', maxHeight: 220 }}>
           <div className="px-3 py-1.5" style={{ borderBottom: `1px solid ${HK.border}` }}>
             <span className="text-[9px] font-semibold uppercase tracking-widest" style={{ color: HK.muted }}>
               A&E Hospitals ({mapHospitals.length})

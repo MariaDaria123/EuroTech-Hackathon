@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #0E141B;
+  --foreground: #CBD5E1;
 }
 
 @theme inline {
@@ -12,15 +12,18 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
+/* Prevent the 100vw scrollbar-width trap on Windows: the app fills the
+   viewport without triggering a horizontal scrollbar. */
+html, body {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  background: #0E141B;
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Scrollable inner containers use overflow: auto; the root never scrolls. */
+* {
+  box-sizing: border-box;
 }

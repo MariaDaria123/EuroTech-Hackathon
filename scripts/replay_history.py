@@ -255,8 +255,9 @@ def main() -> int:
     parser.add_argument("--horizons", type=int, nargs="+", default=[4, 12])
     parser.add_argument("--target",   default="t3p95_minutes")
     parser.add_argument("--out-dir",  default=str(REPO_ROOT / "data/processed/predictions"))
-    parser.add_argument("--start",    default="9/4/2026 7:00AM",
-                        help="Historical start in D/M/YYYY format (default: 9 Apr 2026 07:00, morning→evening arc)")
+    parser.add_argument("--start",    default="13/10/2025 0:00AM",
+                        help="Historical start in D/M/YYYY format (default: start of training dataset, 13 Oct 2025). "
+                             "The script auto-skips the first ~10 h while the model lookback fills up.")
     parser.add_argument("--interval", type=int, default=180,
                         help="Real-time seconds between steps (default 180 = 3 min)")
     parser.add_argument("--steps",    type=int, default=0,
@@ -361,6 +362,8 @@ def main() -> int:
             "generated_at_utc":   datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "source_update_time": snap_str,
             "replay_simulated_time": current_ts.strftime("%-d/%-m/%Y %H:%M"),
+            "replay_step_index":  n_steps + 1,
+            "replay_start_time":  args.start,
             "target":             args.target,
             "target_description": "t3p95_minutes: 95th-percentile wait for semi-urgent (triage cat 3) cases.",
             "horizons":           [horizon_label(h) for h in args.horizons],

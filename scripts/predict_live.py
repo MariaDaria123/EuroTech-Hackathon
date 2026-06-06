@@ -34,8 +34,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import pickle
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -581,7 +583,18 @@ def write_outputs(payload: dict, flat_rows: List[dict], flat_records: List[dict]
                   out_dir: Path, flat_out: str | None = None):
     out_dir.mkdir(parents=True, exist_ok=True)
     latest = out_dir / "latest.json"
-    latest.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    # Atomic write: use a temp file + os.replace so the backend never reads a partially-written file
+    fd, tmp_path = tempfile.mkstemp(dir=out_dir, prefix=".latest_tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tf:
+            json.dump(payload, tf, indent=2)
+        os.replace(tmp_path, latest)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
     stamp = payload["generated_at_utc"].replace(":", "").replace("-", "")
     (out_dir / f"prediction_{stamp}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")

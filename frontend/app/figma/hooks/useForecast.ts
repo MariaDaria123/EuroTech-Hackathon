@@ -36,6 +36,9 @@ export interface ForecastPayload {
   generated_at_utc: string;
   source_update_time: string;
   replay_simulated_time?: string;
+  replay_step_index?: number;
+  replay_total_steps?: number;
+  replay_start_time?: string;
   target: string;
   horizons: string[];
   is_live: boolean;
@@ -70,7 +73,8 @@ export function useForecast(pollIntervalMs = 30_000): ForecastState {
   const doFetch = useCallback(async (isFirst: boolean) => {
     if (!isFirst) setIsRefreshing(true);
     try {
-      const r = await fetch(`${API_BASE}/forecast`, { cache: 'no-store' });
+      // Append a timestamp query param so HTTP proxies/browsers never serve a cached response
+      const r = await fetch(`${API_BASE}/forecast?_t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error(`Backend ${r.status}: ${r.statusText}`);
       const d = await r.json() as ForecastPayload;
       const now = new Date();

@@ -1,35 +1,44 @@
 #!/usr/bin/env bash
-# FlowGuard — start all three services
-# Usage: ./run.sh [--start "D/M/YYYY H:MMAM"]
+# FlowGuard — start backend + frontend
+#
+# The backend loads ae_history_detailed.csv at startup and replays it
+# automatically — no separate replay process, no internet, no ML models needed.
+#
+# Usage:
+#   ./run.sh                   # default: 20s per step
+#   REPLAY_INTERVAL=10 ./run.sh  # faster replay (10s per 15-min step)
 set -e
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-START="${1:-9/4/2026 7:00AM}"   # default: 9 Apr 2026 07:00, a nice morning→evening arc
+export REPLAY_INTERVAL="${REPLAY_INTERVAL:-20}"
 
 echo "=== FlowGuard startup ==="
-echo "  Replay start: $START"
+echo "  Replay interval: ${REPLAY_INTERVAL}s per 15-min historical step"
+echo "  Data: data/raw/ae_history_detailed.csv (local, no internet needed)"
 echo ""
 
-# ── 1. Historical replay loop ────────────────────────────────────────────────
-echo "[1/3] Historical replay  (one 15-min step every 3 min)..."
-cd "$ROOT"
-nohup python scripts/replay_history.py \
-  --start    "$START" \
-  --interval 180 \
-  > /tmp/flowguard_replay.log 2>&1 &
-echo "  PID $!  —  tail -f /tmp/flowguard_replay.log"
-
-# ── 2. Backend ───────────────────────────────────────────────────────────────
-echo "[2/3] Backend  (FastAPI :8000)..."
+# ── 1. Backend ───────────────────────────────────────────────────────────────
+echo "[1/2] Backend  (FastAPI :8000, loads CSV + starts replay)..."
 cd "$ROOT/backend"
 source .venv/bin/activate 2>/dev/null || true
-nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload \
+nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 \
   > /tmp/flowguard_backend.log 2>&1 &
-echo "  PID $!  —  http://127.0.0.1:8000/forecast"
+BACKEND_PID=$!
+echo "  PID $BACKEND_PID  —  http://127.0.0.1:8000/health"
+echo "  Logs: tail -f /tmp/flowguard_backend.log"
 
-sleep 5   # let first inference run complete before browser opens
+# Wait for backend to finish loading the CSV before opening the browser
+echo "  Waiting for CSV load..."
+for i in $(seq 1 30); do
+  sleep 2
+  STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/health 2>/dev/null || echo "000")
+  if [ "$STATUS" = "200" ]; then
+    echo "  Backend ready."
+    break
+  fi
+done
 
-# ── 3. Frontend ──────────────────────────────────────────────────────────────
-echo "[3/3] Frontend  (Next.js :3000)..."
+# ── 2. Frontend ──────────────────────────────────────────────────────────────
+echo "[2/2] Frontend  (Next.js :3000)..."
 cd "$ROOT/frontend"
 npm run dev
