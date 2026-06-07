@@ -10,9 +10,8 @@
 
 | Member | GitHub handle | Main contributions |
 |---|---|---|
-| Norbert Cesar | @Cesino | Backend architecture, ML training pipeline, GRU/BT models, data pipeline, FastAPI server, deployment |
-| Matteo Medini | *(handle)* | Frontend dashboard, map visualisation, UI/UX, React components, routing simulation stub |
-| *(add members)* | | |
+| Norbert Cesar | @Cesino | Backend architecture, ML training pipeline, GRU/BT models, data pipeline, FastAPI server |
+| Matteo Medini | @matteomedini | Frontend dashboard, map visualisation, UI/UX, React components, routing simulation stub |
 
 ---
 
