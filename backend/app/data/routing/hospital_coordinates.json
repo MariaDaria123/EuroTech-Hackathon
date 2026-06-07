@@ -1,0 +1,132 @@
+{
+  "simulation": false,
+  "source": "real_hospital_locations",
+  "hospitals": [
+    {
+      "hospital": "Alice Ho Miu Ling Nethersole Hospital",
+      "lat": 22.4489,
+      "lng": 114.1642,
+      "district": "Tai Po",
+      "nameZh": "\u90a3\u6253\u7d20\u91ab\u9662"
+    },
+    {
+      "hospital": "Caritas Medical Centre",
+      "lat": 22.3397,
+      "lng": 114.1398,
+      "district": "Sham Shui Po",
+      "nameZh": "\u660e\u611b\u91ab\u9662"
+    },
+    {
+      "hospital": "Kwong Wah Hospital",
+      "lat": 22.3242,
+      "lng": 114.1733,
+      "district": "Mong Kok",
+      "nameZh": "\u5ee3\u83ef\u91ab\u9662"
+    },
+    {
+      "hospital": "North District Hospital",
+      "lat": 22.5075,
+      "lng": 114.12,
+      "district": "Sheung Shui",
+      "nameZh": "\u5317\u5340\u91ab\u9662"
+    },
+    {
+      "hospital": "North Lantau Hospital",
+      "lat": 22.2879,
+      "lng": 113.9444,
+      "district": "Tung Chung",
+      "nameZh": "\u5317\u5927\u5dbc\u5c71\u91ab\u9662"
+    },
+    {
+      "hospital": "Pamela Youde Nethersole Eastern Hospital",
+      "lat": 22.2649,
+      "lng": 114.2391,
+      "district": "Chai Wan",
+      "nameZh": "\u6771\u5340\u5c24\u5fb7\u592b\u4eba\u90a3\u6253\u7d20\u91ab\u9662"
+    },
+    {
+      "hospital": "Pok Oi Hospital",
+      "lat": 22.4404,
+      "lng": 114.0156,
+      "district": "Yuen Long",
+      "nameZh": "\u535a\u611b\u91ab\u9662"
+    },
+    {
+      "hospital": "Prince of Wales Hospital",
+      "lat": 22.382,
+      "lng": 114.2044,
+      "district": "Sha Tin",
+      "nameZh": "\u5a01\u723e\u65af\u89aa\u738b\u91ab\u9662"
+    },
+    {
+      "hospital": "Princess Margaret Hospital",
+      "lat": 22.3435,
+      "lng": 114.1354,
+      "district": "Kwai Chung",
+      "nameZh": "\u746a\u5609\u70c8\u91ab\u9662"
+    },
+    {
+      "hospital": "Queen Elizabeth Hospital",
+      "lat": 22.3097,
+      "lng": 114.1747,
+      "district": "Yau Ma Tei",
+      "nameZh": "\u4f0a\u5229\u6c99\u4f2f\u91ab\u9662"
+    },
+    {
+      "hospital": "Queen Mary Hospital",
+      "lat": 22.2693,
+      "lng": 114.1295,
+      "district": "Pok Fu Lam",
+      "nameZh": "\u746a\u9e97\u91ab\u9662"
+    },
+    {
+      "hospital": "Ruttonjee Hospital",
+      "lat": 22.2758,
+      "lng": 114.1826,
+      "district": "Wan Chai",
+      "nameZh": "\u5f8b\u6566\u6cbb\u91ab\u9662"
+    },
+    {
+      "hospital": "St John Hospital",
+      "lat": 22.2097,
+      "lng": 114.0289,
+      "district": "Cheung Chau",
+      "nameZh": "\u8056\u7d04\u7ff0\u91ab\u9662"
+    },
+    {
+      "hospital": "Tin Shui Wai Hospital",
+      "lat": 22.46,
+      "lng": 114.0035,
+      "district": "Tin Shui Wai",
+      "nameZh": "\u5929\u6c34\u570d\u91ab\u9662"
+    },
+    {
+      "hospital": "Tseung Kwan O Hospital",
+      "lat": 22.3117,
+      "lng": 114.2661,
+      "district": "Tseung Kwan O",
+      "nameZh": "\u5c07\u8ecd\u6fb3\u91ab\u9662"
+    },
+    {
+      "hospital": "Tuen Mun Hospital",
+      "lat": 22.394,
+      "lng": 113.9726,
+      "district": "Tuen Mun",
+      "nameZh": "\u5c6f\u9580\u91ab\u9662"
+    },
+    {
+      "hospital": "United Christian Hospital",
+      "lat": 22.3229,
+      "lng": 114.2262,
+      "district": "Kwun Tong",
+      "nameZh": "\u57fa\u7763\u6559\u806f\u5408\u91ab\u9662"
+    },
+    {
+      "hospital": "Yan Chai Hospital",
+      "lat": 22.3698,
+      "lng": 114.1143,
+      "district": "Tsuen Wan",
+      "nameZh": "\u4ec1\u6fdf\u91ab\u9662"
+    }
+  ]
+}

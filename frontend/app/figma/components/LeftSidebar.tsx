@@ -3,6 +3,7 @@ import { Activity, TrendingUp, TrendingDown, Minus, ChevronRight, AlertCircle, L
 import { motion, AnimatePresence } from 'motion/react';
 import { useForecast, type PressureState } from '../hooks/useForecast';
 import { HOSPITAL_LOCATIONS } from '../data/hospitalLocations';
+import { pressureStateColor, pressureStateLabel, pressureStateRank, pressureStateShortLabel } from '../pressureDisplay';
 
 const HK = {
   bg: '#0E141B', surface: '#131D27', border: '#1C252E', border2: '#26313D',
@@ -10,18 +11,12 @@ const HK = {
   green: '#00A040', text: '#CBD5E1', muted: '#475569', dim: '#334155',
 };
 
-const STATE_COLOR: Record<PressureState, string> = {
-  critical: HK.red, high: HK.orange, moderate: HK.yellow, low: HK.cyan,
-};
-
-const PRESSURE_ORDER: PressureState[] = ['low', 'moderate', 'high', 'critical'];
-
 function StateBadge({ state }: { state: PressureState }) {
-  const c = STATE_COLOR[state];
+  const c = pressureStateColor(state);
   return (
     <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold tracking-wide"
       style={{ background: `${c}20`, border: `1px solid ${c}50`, color: c }}>
-      {state.toUpperCase()}
+      {pressureStateLabel(state)}
     </span>
   );
 }
@@ -54,7 +49,7 @@ function TrendChip({ trend, delta }: { trend: 'rising' | 'stable' | 'falling'; d
 function PressureBar({ minutes, state }: { minutes: number; state: PressureState }) {
   return (
     <div className="h-1 rounded-full overflow-hidden flex-1" style={{ background: HK.border2 }}>
-      <div className="h-full rounded-full" style={{ width: `${Math.min(100, (minutes / 240) * 100)}%`, background: STATE_COLOR[state] }} />
+      <div className="h-full rounded-full" style={{ width: `${Math.min(100, (minutes / 240) * 100)}%`, background: pressureStateColor(state) }} />
     </div>
   );
 }
@@ -97,9 +92,10 @@ export default function LeftSidebar() {
     );
   }
 
-  const sorted = [...data.hospitals].sort((a, b) =>
-    PRESSURE_ORDER.indexOf(b.current.state) - PRESSURE_ORDER.indexOf(a.current.state)
-  );
+  const sorted = [...data.hospitals].sort((a, b) => {
+    const rankDiff = pressureStateRank(b.current.state) - pressureStateRank(a.current.state);
+    return rankDiff || (b.current.minutes - a.current.minutes);
+  });
 
   const critCount   = data.hospitals.filter(h => h.current.state === 'critical').length;
   const highCount   = data.hospitals.filter(h => h.current.state === 'high').length;
@@ -182,7 +178,7 @@ export default function LeftSidebar() {
             {[
               { val: critCount,   label: 'Critical',  note: '>120 min',  color: HK.red    },
               { val: highCount,   label: 'High',      note: '60–120 min', color: HK.orange },
-              { val: stableCount, label: 'Mod / Low', note: '<60 min',   color: HK.cyan   },
+              { val: stableCount, label: 'Moderate',  note: '<60 min',   color: '#0072CE' },
             ].map(({ val, label, note, color }) => (
               <div key={label} className="flex flex-col items-center py-2 px-1" style={{ background: HK.surface }}>
                 <div className="text-xl font-mono font-bold leading-none" style={{ color }}>{val}</div>
@@ -210,7 +206,7 @@ export default function LeftSidebar() {
           {sorted.map(h => {
             const loc    = HOSPITAL_LOCATIONS[h.hospital];
             const isOpen = expanded === h.hospital;
-            const c      = STATE_COLOR[h.current.state];
+            const c      = pressureStateColor(h.current.state);
             const f1     = col1Key ? h.forecasts[col1Key] : null;
             const f2     = col2Key ? h.forecasts[col2Key] : null;
 
@@ -241,8 +237,8 @@ export default function LeftSidebar() {
                       ? <>
                           <TrendIcon trend={f1.trend} size={15} />
                           <span className="text-[8px] font-bold leading-tight text-center"
-                            style={{ color: STATE_COLOR[f1.predicted_state] }}>
-                            {f1.predicted_state === 'moderate' ? 'MOD' : f1.predicted_state.toUpperCase()}
+                            style={{ color: pressureStateColor(f1.predicted_state) }}>
+                            {pressureStateShortLabel(f1.predicted_state)}
                           </span>
                         </>
                       : <UnavailableBadge />}
@@ -255,8 +251,8 @@ export default function LeftSidebar() {
                         ? <>
                             <TrendIcon trend={f2.trend} size={15} />
                             <span className="text-[8px] font-bold leading-tight text-center"
-                              style={{ color: STATE_COLOR[f2.predicted_state] }}>
-                              {f2.predicted_state === 'moderate' ? 'MOD' : f2.predicted_state.toUpperCase()}
+                              style={{ color: pressureStateColor(f2.predicted_state) }}>
+                              {pressureStateShortLabel(f2.predicted_state)}
                             </span>
                           </>
                         : <UnavailableBadge />
@@ -304,7 +300,7 @@ export default function LeftSidebar() {
                           </span>
                           {fh
                             ? <div className="flex items-center gap-1.5">
-                                <span className="text-[13px] font-mono font-bold" style={{ color: STATE_COLOR[fh.predicted_state] }}>
+                                <span className="text-[13px] font-mono font-bold" style={{ color: pressureStateColor(fh.predicted_state) }}>
                                   {fh.predicted_minutes} min
                                 </span>
                                 <StateBadge state={fh.predicted_state} />
