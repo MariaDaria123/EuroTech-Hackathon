@@ -11,7 +11,9 @@
 | Member | GitHub handle | Main contributions |
 |---|---|---|
 | Norbert Cesar | @Cesino | Backend architecture, ML training pipeline, GRU/BT models, data pipeline, FastAPI server |
-| Matteo Medini | @matteomedini | Frontend dashboard, map visualisation, UI/UX, React components, routing simulation stub |
+| Matteo Medini | @matteomedini | Frontend dashboard, map visualisation, React components, routing simulation stub, UI improvements |
+| Tudor | *(handle)* | Frontend UI improvements and fixes (collaborated with Matteo) |
+| Maria | *(handle)* | Base frontend design in Figma, full pitch deck and business case, go-to-market strategy |
 
 ---
 
