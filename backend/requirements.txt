@@ -1,7 +1,8 @@
-fastapi           # backend API framework
-uvicorn[standard] # server that runs FastAPI
-pandas            # data cleaning/scripts
-python-dotenv     # read .env files later
-anthropic         # Claude API later
-matplotlib        # forecasting plots and artifacts
-scikit-learn      # boosted trees and forecast metrics
+fastapi
+uvicorn[standard]
+pandas
+python-dotenv
+numpy
+scipy
+scikit-learn
+torch
