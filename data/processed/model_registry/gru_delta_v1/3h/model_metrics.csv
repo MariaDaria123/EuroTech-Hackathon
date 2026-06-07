@@ -1,0 +1,2 @@
+scope,horizon,model,target_mode,mae_minutes,rmse_minutes,naive_mae_minutes,naive_rmse_minutes,mae_improvement_pct,beats_naive_mae,state_accuracy,naive_state_accuracy,macro_f1,critical_recall,val_residual_std,epochs_ran,test_rows
+global,3h,gru,delta,7.179,10.175,12.271,17.01,41.5,True,0.803,0.673,0.591,0.0,10.246,13,57792

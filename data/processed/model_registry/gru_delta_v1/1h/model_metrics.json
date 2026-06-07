@@ -1,0 +1,21 @@
+[
+  {
+    "scope": "global",
+    "horizon": "1h",
+    "model": "gru",
+    "target_mode": "delta",
+    "mae_minutes": 6.797,
+    "rmse_minutes": 9.609,
+    "naive_mae_minutes": 9.815,
+    "naive_rmse_minutes": 13.846,
+    "mae_improvement_pct": 30.75,
+    "beats_naive_mae": true,
+    "state_accuracy": 0.814,
+    "naive_state_accuracy": 0.735,
+    "macro_f1": 0.606,
+    "critical_recall": 0.009,
+    "val_residual_std": 9.642,
+    "epochs_ran": 12,
+    "test_rows": 57861
+  }
+]
