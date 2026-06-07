@@ -1,322 +1,167 @@
-# EuroTech Hackathon
+# FlowGuard
 
-Basic full-stack hackathon project.
+**FlowGuard** forecasts emergency department (A&E) pressure across Hong Kong hospitals using real historical wait-time data from the Hospital Authority, then shows how pressure-aware ambulance routing could outperform naive nearest-hospital routing.
 
-## Tech Stack
+Built for the **EuroTech × HKTE Hackathon 2026**.
 
-- Frontend: Next.js, TypeScript, Tailwind
-- Backend: FastAPI
-- Data: pandas scripts
-- LLM: Claude for explanations only, not core medical decisions
-- Deployment target: Vercel for frontend, Render/Railway for backend
+---
 
-## Project Structure
+## What it does
 
-```text
-EuroTech-Hackathon/
-├── backend/       # FastAPI backend
-├── frontend/      # Next.js frontend
-├── data/          # raw/processed data and data scripts
-├── docs/          # project documentation
-├── scripts/       # helper scripts
-├── shared/        # shared schemas/types later
-├── .env.example
-├── .gitignore
-└── README.md
-```
+1. **Replays 8 months of real HK A&E wait-time data** (Oct 2025 → Jun 2026) one 15-minute snapshot at a time.
+2. **Runs a trained GRU model** to forecast ED pressure per hospital at +1h and +3h.
+3. **Visualises current pressure + forecasts** on an interactive Hong Kong map with heatmap, hospital markers, and per-hospital cards.
+
+See [`HONESTY.md`](HONESTY.md) for exactly what is real, what is simulated, and what we do not claim.
+
+---
 
 ## Requirements
 
-Install these before running the project:
+| Tool | Version |
+|---|---|
+| Python | 3.12 |
+| Node.js | LTS (18+) |
+| npm | 8+ |
 
-- Python 3.12
-- Node.js LTS
-- npm
+---
 
-Check versions:
-
-```bash
-python3.12 --version
-node -v
-npm -v
-```
-
-## Clone the Repo
+## Quick start
 
 ```bash
+# 1. Clone
 git clone <repo-url>
 cd EuroTech-Hackathon
-```
 
-Replace `<repo-url>` with the actual GitHub repository URL.
-
-## Backend Setup
-
-Go into the backend folder:
-
-```bash
+# 2. Backend Python environment
 cd backend
-```
-
-Create a Python virtual environment:
-
-```bash
 python3.12 -m venv .venv
-```
-
-Activate the virtual environment:
-
-```bash
-source .venv/bin/activate
-```
-
-Install backend dependencies:
-
-```bash
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
+cd ..
 
-Run the FastAPI backend:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-The backend should now run at:
-
-```text
-http://127.0.0.1:8000
-```
-
-Useful backend URLs:
-
-```text
-http://127.0.0.1:8000/health
-http://127.0.0.1:8000/risk
-http://127.0.0.1:8000/docs
-```
-
-The `/docs` route opens the automatic FastAPI API documentation.
-
-## Frontend Setup
-
-Open a second terminal.
-
-From the project root:
-
-```bash
+# 3. Frontend dependencies
 cd frontend
-```
-
-Install frontend dependencies:
-
-```bash
 npm install
+cp .env.example .env.local       # sets NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+cd ..
+
+# 4. Run everything
+./run.sh
 ```
 
-Create the local frontend environment file:
+Then open **http://localhost:3000**.
+
+### Windows
+```bat
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+cd ..\frontend
+npm install
+copy .env.example .env.local
+cd ..
+```
+Then start the backend and frontend in two separate terminals (see Manual start below).
+
+---
+
+## How it works
+
+`./run.sh` starts two processes:
+
+| Process | Command | URL |
+|---|---|---|
+| Backend (FastAPI) | `uvicorn app.main:app` | http://127.0.0.1:8000 |
+| Frontend (Next.js) | `next dev` | http://localhost:3000 |
+
+The backend loads `data/raw/ae_history_detailed.csv` at startup, skips the model warmup window, then replays one 15-minute historical snapshot every **20 seconds** of real time. A background thread runs the GRU model on a staggered schedule:
+
+- **+1h forecast** — recomputed every 2 replay steps (~40 s real time)
+- **+3h forecast** — recomputed every 4 replay steps (~80 s real time)
+
+Between model runs the previous forecast is served from cache. The `/health` endpoint reports `step`, `total`, and `ml_ready`.
+
+### Replay speed
 
 ```bash
-cp .env.example .env.local
+REPLAY_INTERVAL=10 ./run.sh   # faster (10 s per 15-min step)
+REPLAY_INTERVAL=60 ./run.sh   # slower (1 min per step)
 ```
 
-Run the frontend:
+---
+
+## Manual start
 
 ```bash
-npm run dev
-```
-
-The frontend should now run at:
-
-```text
-http://localhost:3000
-```
-
-## Environment Variables
-
-The frontend needs to know where the backend is running.
-
-Create this file:
-
-```text
-frontend/.env.local
-```
-
-It should contain:
-
-```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-```
-
-There is also a root `.env.example` file for documenting project-level environment variables.
-
-Example:
-
-```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-ANTHROPIC_API_KEY=your_key_here
-DATA_DIR=data/processed
-```
-
-Do not commit real API keys.
-
-## Running the Project Locally
-
-You need two terminals.
-
-Terminal 1: backend
-
-```bash
+# Terminal 1 — backend
 cd backend
 source .venv/bin/activate
-uvicorn app.main:app --reload
-```
+REPLAY_INTERVAL=20 uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-Terminal 2: frontend
-
-```bash
+# Terminal 2 — frontend
 cd frontend
 npm run dev
 ```
 
-Then open:
+---
 
-```text
-http://localhost:3000
+## Project structure
+
 ```
+backend/
+  app/main.py          FastAPI — CSV replay + GRU inference + /forecast endpoint
+  requirements.txt
 
-## Backend Dependencies
+frontend/
+  app/
+    figma/
+      components/      Dashboard, TopNav, LeftSidebar, HKMapPanel, BottomPanel
+      hooks/           useForecast.ts — polls /forecast every 30 s
+      data/            hospitalLocations.ts, hkData.ts (Layer 2 stubs)
 
-Backend dependencies are stored in:
+scripts/
+  train_forecast_models.py         GRU/LSTM training
+  train_boosted_tree_*.py          BT delta + direction models
+  predict_live.py                  Live inference pipeline (imported by backend)
+  replay_history.py                Standalone historical replay (CLI alternative)
+  fetch_ae_live.py / history.py    HA feed fetchers
 
-```text
-backend/requirements.txt
-```
-
-Current backend dependencies:
-
-```txt
-fastapi
-uvicorn[standard]
-pandas
-python-dotenv
-anthropic
-```
-
-After changing `requirements.txt`, reinstall with:
-
-```bash
-cd backend
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-## Frontend Dependencies
-
-Frontend dependencies are stored in:
-
-```text
-frontend/package.json
-```
-
-Install them with:
-
-```bash
-cd frontend
-npm install
-```
-
-## Data Folder
-
-The `data/` folder is for data processing.
-
-Recommended structure:
-
-```text
 data/
-├── raw/          # original/raw data files
-├── processed/    # cleaned/generated files
-└── scripts/      # pandas scripts
+  raw/ae_history_detailed.csv      ~400k rows, 18 hospitals, Oct 2025–Jun 2026
+  processed/model_registry/        Trained GRU + BT model artifacts (git-tracked)
+  processed/ae_forecast_outputs/   Seasonal baselines
 ```
 
-Raw and processed data files are ignored by Git by default, except `.gitkeep` files.
+---
 
-## Git Ignore Rules
+## API endpoints
 
-These should not be committed:
+| Endpoint | Description |
+|---|---|
+| `GET /health` | Status, current step, total steps, `ml_ready` flag |
+| `GET /forecast` | Full per-hospital forecast payload |
+| `GET /forecast/hospitals` | Hospital name list |
+| `GET /forecast/{hospital}` | Single-hospital forecast |
 
-```text
-backend/.venv/
-frontend/node_modules/
-frontend/.next/
-frontend/.env.local
-.env
-```
+---
 
-If unsure, check before committing:
+## Models
 
-```bash
-git status
-```
+| Registry | Type | Val residual std (1h / 3h) |
+|---|---|---|
+| `gru_delta_v1` | GRU sequence regressor | 9.64 / 10.25 |
+| `boosted_tree_delta_v1` | Histogram gradient boosting | 9.80 / 10.44 |
 
-## Common Commands
+The backend picks the lower-std model per hospital per horizon (currently GRU wins for all).
 
-Start backend:
+**Target metric:** `t3p95_minutes` — 95th-percentile wait for semi-urgent (triage category 3) cases.
 
-```bash
-cd backend
-source .venv/bin/activate
-uvicorn app.main:app --reload
-```
+**Pressure states:** `low` < 30 min · `moderate` 30–60 · `high` 60–120 · `critical` > 120.
 
-Start frontend:
+---
 
-```bash
-cd frontend
-npm run dev
-```
+## Honesty
 
-Install backend dependencies:
-
-```bash
-cd backend
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Install frontend dependencies:
-
-```bash
-cd frontend
-npm install
-```
-
-Check backend health:
-
-```text
-http://127.0.0.1:8000/health
-```
-
-Open frontend:
-
-```text
-http://localhost:3000
-```
-
-## Current Status
-
-The project currently has:
-
-- A working FastAPI backend
-- A working Next.js frontend
-- A frontend-backend connection through `NEXT_PUBLIC_API_URL`
-- A placeholder `/risk` endpoint returning demo risk data
-
-Next planned additions:
-
-- Real data processing with pandas
-- Case list endpoint
-- Map view
-- Risk badges
-- Timeline
-- Claude-generated explanations based only on deterministic backend results
+See [`HONESTY.md`](HONESTY.md). Short version: the wait-time data and models are real; the ambulance locations and routing simulation are not.

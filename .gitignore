@@ -19,6 +19,9 @@ frontend/.env.local
 .DS_Store
 .idea/
 
+# IDE backup snapshots
+frontend/_backup_*/
+
 # Data files
 data/raw/*
 !data/raw/.gitkeep
