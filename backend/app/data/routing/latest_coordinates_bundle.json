@@ -1,0 +1,574 @@
+{
+  "simulation": true,
+  "bounding_box": {
+    "min_lat": 22.2,
+    "max_lat": 22.53,
+    "min_lng": 113.9,
+    "max_lng": 114.3
+  },
+  "scenario_start_time": "2026-06-07T09:52:00+08:00",
+  "hospital_pressure": {
+    "pressure_source": "/Users/matteo/Documents/hackaton/EuroTech-Hackathon/data/processed/predictions/latest.json",
+    "pressure_source_exists": false,
+    "pressure_source_mode": "fallback_simulated",
+    "pressure_source_simulation": true
+  },
+  "hospitals": [
+    {
+      "hospital": "Alice Ho Miu Ling Nethersole Hospital",
+      "lat": 22.4489,
+      "lng": 114.1642,
+      "district": "Tai Po",
+      "nameZh": "\u90a3\u6253\u7d20\u91ab\u9662"
+    },
+    {
+      "hospital": "Caritas Medical Centre",
+      "lat": 22.3397,
+      "lng": 114.1398,
+      "district": "Sham Shui Po",
+      "nameZh": "\u660e\u611b\u91ab\u9662"
+    },
+    {
+      "hospital": "Kwong Wah Hospital",
+      "lat": 22.3242,
+      "lng": 114.1733,
+      "district": "Mong Kok",
+      "nameZh": "\u5ee3\u83ef\u91ab\u9662"
+    },
+    {
+      "hospital": "North District Hospital",
+      "lat": 22.5075,
+      "lng": 114.12,
+      "district": "Sheung Shui",
+      "nameZh": "\u5317\u5340\u91ab\u9662"
+    },
+    {
+      "hospital": "North Lantau Hospital",
+      "lat": 22.2879,
+      "lng": 113.9444,
+      "district": "Tung Chung",
+      "nameZh": "\u5317\u5927\u5dbc\u5c71\u91ab\u9662"
+    },
+    {
+      "hospital": "Pamela Youde Nethersole Eastern Hospital",
+      "lat": 22.2649,
+      "lng": 114.2391,
+      "district": "Chai Wan",
+      "nameZh": "\u6771\u5340\u5c24\u5fb7\u592b\u4eba\u90a3\u6253\u7d20\u91ab\u9662"
+    },
+    {
+      "hospital": "Pok Oi Hospital",
+      "lat": 22.4404,
+      "lng": 114.0156,
+      "district": "Yuen Long",
+      "nameZh": "\u535a\u611b\u91ab\u9662"
+    },
+    {
+      "hospital": "Prince of Wales Hospital",
+      "lat": 22.382,
+      "lng": 114.2044,
+      "district": "Sha Tin",
+      "nameZh": "\u5a01\u723e\u65af\u89aa\u738b\u91ab\u9662"
+    },
+    {
+      "hospital": "Princess Margaret Hospital",
+      "lat": 22.3435,
+      "lng": 114.1354,
+      "district": "Kwai Chung",
+      "nameZh": "\u746a\u5609\u70c8\u91ab\u9662"
+    },
+    {
+      "hospital": "Queen Elizabeth Hospital",
+      "lat": 22.3097,
+      "lng": 114.1747,
+      "district": "Yau Ma Tei",
+      "nameZh": "\u4f0a\u5229\u6c99\u4f2f\u91ab\u9662"
+    },
+    {
+      "hospital": "Queen Mary Hospital",
+      "lat": 22.2693,
+      "lng": 114.1295,
+      "district": "Pok Fu Lam",
+      "nameZh": "\u746a\u9e97\u91ab\u9662"
+    },
+    {
+      "hospital": "Ruttonjee Hospital",
+      "lat": 22.2758,
+      "lng": 114.1826,
+      "district": "Wan Chai",
+      "nameZh": "\u5f8b\u6566\u6cbb\u91ab\u9662"
+    },
+    {
+      "hospital": "St John Hospital",
+      "lat": 22.2097,
+      "lng": 114.0289,
+      "district": "Cheung Chau",
+      "nameZh": "\u8056\u7d04\u7ff0\u91ab\u9662"
+    },
+    {
+      "hospital": "Tin Shui Wai Hospital",
+      "lat": 22.46,
+      "lng": 114.0035,
+      "district": "Tin Shui Wai",
+      "nameZh": "\u5929\u6c34\u570d\u91ab\u9662"
+    },
+    {
+      "hospital": "Tseung Kwan O Hospital",
+      "lat": 22.3117,
+      "lng": 114.2661,
+      "district": "Tseung Kwan O",
+      "nameZh": "\u5c07\u8ecd\u6fb3\u91ab\u9662"
+    },
+    {
+      "hospital": "Tuen Mun Hospital",
+      "lat": 22.394,
+      "lng": 113.9726,
+      "district": "Tuen Mun",
+      "nameZh": "\u5c6f\u9580\u91ab\u9662"
+    },
+    {
+      "hospital": "United Christian Hospital",
+      "lat": 22.3229,
+      "lng": 114.2262,
+      "district": "Kwun Tong",
+      "nameZh": "\u57fa\u7763\u6559\u806f\u5408\u91ab\u9662"
+    },
+    {
+      "hospital": "Yan Chai Hospital",
+      "lat": 22.3698,
+      "lng": 114.1143,
+      "district": "Tsuen Wan",
+      "nameZh": "\u4ec1\u6fdf\u91ab\u9662"
+    }
+  ],
+  "ambulances": [
+    {
+      "ambulance_id": "AMB-001",
+      "lat": 22.44186,
+      "lng": 114.00372,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-002",
+      "lat": 22.27611,
+      "lng": 114.13424,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-003",
+      "lat": 22.3277,
+      "lng": 114.23101,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-004",
+      "lat": 22.44467,
+      "lng": 114.02493,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-005",
+      "lat": 22.26423,
+      "lng": 114.1295,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-006",
+      "lat": 22.32344,
+      "lng": 114.21656,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-007",
+      "lat": 22.43973,
+      "lng": 114.01022,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-008",
+      "lat": 22.44641,
+      "lng": 114.02338,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-009",
+      "lat": 22.44474,
+      "lng": 114.0271,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-010",
+      "lat": 22.32092,
+      "lng": 114.23384,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-011",
+      "lat": 22.43111,
+      "lng": 114.01949,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-012",
+      "lat": 22.27675,
+      "lng": 114.13822,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-013",
+      "lat": 22.32606,
+      "lng": 114.23064,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-014",
+      "lat": 22.3222,
+      "lng": 114.21651,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-015",
+      "lat": 22.27231,
+      "lng": 114.12333,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-016",
+      "lat": 22.26107,
+      "lng": 114.12682,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-017",
+      "lat": 22.32212,
+      "lng": 114.21625,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-018",
+      "lat": 22.33167,
+      "lng": 114.22512,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-019",
+      "lat": 22.26183,
+      "lng": 114.13205,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-020",
+      "lat": 22.43596,
+      "lng": 114.01324,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    }
+  ],
+  "patients": [
+    {
+      "patient_id": "CALL-001",
+      "lat": 22.45237,
+      "lng": 114.16968,
+      "severity": 1,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T10:25:00+08:00",
+      "land_zone": "Tai Po"
+    },
+    {
+      "patient_id": "CALL-002",
+      "lat": 22.38525,
+      "lng": 113.97356,
+      "severity": 2,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T10:10:00+08:00",
+      "land_zone": "Tuen Mun"
+    },
+    {
+      "patient_id": "CALL-003",
+      "lat": 22.26364,
+      "lng": 114.2458,
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:02:00+08:00",
+      "land_zone": "Chai Wan"
+    },
+    {
+      "patient_id": "CALL-004",
+      "lat": 22.2707,
+      "lng": 114.12939,
+      "severity": 5,
+      "complaint": "unconscious patient",
+      "call_time": "2026-06-07T10:03:00+08:00",
+      "land_zone": "Pok Fu Lam"
+    },
+    {
+      "patient_id": "CALL-005",
+      "lat": 22.37147,
+      "lng": 114.10805,
+      "severity": 4,
+      "complaint": "chest pain",
+      "call_time": "2026-06-07T10:16:00+08:00",
+      "land_zone": "Tsuen Wan"
+    },
+    {
+      "patient_id": "CALL-006",
+      "lat": 22.44313,
+      "lng": 114.0341,
+      "severity": 3,
+      "complaint": "abdominal pain",
+      "call_time": "2026-06-07T10:08:00+08:00",
+      "land_zone": "Yuen Long"
+    },
+    {
+      "patient_id": "CALL-007",
+      "lat": 22.32388,
+      "lng": 114.18144,
+      "severity": 1,
+      "complaint": "ankle injury",
+      "call_time": "2026-06-07T10:05:00+08:00",
+      "land_zone": "Mong Kok"
+    },
+    {
+      "patient_id": "CALL-008",
+      "lat": 22.4968,
+      "lng": 114.12222,
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:25:00+08:00",
+      "land_zone": "Sheung Shui"
+    },
+    {
+      "patient_id": "CALL-009",
+      "lat": 22.32583,
+      "lng": 114.25191,
+      "severity": 1,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T09:54:00+08:00",
+      "land_zone": "Tseung Kwan O"
+    },
+    {
+      "patient_id": "CALL-010",
+      "lat": 22.39098,
+      "lng": 114.19088,
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:36:00+08:00",
+      "land_zone": "Sha Tin"
+    }
+  ],
+  "assignments": [
+    {
+      "patient_id": "CALL-004",
+      "severity": 5,
+      "complaint": "unconscious patient",
+      "call_time": "2026-06-07T10:03:00+08:00",
+      "ambulance_id": "AMB-015",
+      "hospital": "Queen Mary Hospital",
+      "ambulance_to_patient_minutes": 1.11,
+      "patient_to_hospital_minutes": 0.27,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "high",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 60.0,
+      "predicted_pressure_score_1h": 70.0,
+      "predicted_pressure_score_3h": 63.0,
+      "total_cost": 1.56,
+      "reason": "severity 5 prioritized fastest time-to-care despite elevated ED pressure"
+    },
+    {
+      "patient_id": "CALL-005",
+      "severity": 4,
+      "complaint": "chest pain",
+      "call_time": "2026-06-07T10:16:00+08:00",
+      "ambulance_id": "AMB-002",
+      "hospital": "Yan Chai Hospital",
+      "ambulance_to_patient_minutes": 18.75,
+      "patient_to_hospital_minutes": 1.15,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "moderate",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 51.0,
+      "predicted_pressure_score_1h": 57.0,
+      "predicted_pressure_score_3h": 53.0,
+      "total_cost": 9.24,
+      "reason": "severity 4 prioritized travel time strongly while still penalizing ED pressure"
+    },
+    {
+      "patient_id": "CALL-003",
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:02:00+08:00",
+      "ambulance_id": "AMB-010",
+      "hospital": "Ruttonjee Hospital",
+      "ambulance_to_patient_minutes": 11.12,
+      "patient_to_hospital_minutes": 11.39,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "moderate",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 46.0,
+      "predicted_pressure_score_1h": 55.0,
+      "predicted_pressure_score_3h": 49.0,
+      "total_cost": 8.77,
+      "reason": "severity 3 balanced response time with current and predicted ED pressure"
+    },
+    {
+      "patient_id": "CALL-006",
+      "severity": 3,
+      "complaint": "abdominal pain",
+      "call_time": "2026-06-07T10:08:00+08:00",
+      "ambulance_id": "AMB-009",
+      "hospital": "Pok Oi Hospital",
+      "ambulance_to_patient_minutes": 1.27,
+      "patient_to_hospital_minutes": 3.3,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "high",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 58.0,
+      "predicted_pressure_score_1h": 66.0,
+      "predicted_pressure_score_3h": 60.0,
+      "total_cost": 3.85,
+      "reason": "severity 3 balanced response time with current and predicted ED pressure"
+    },
+    {
+      "patient_id": "CALL-008",
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:25:00+08:00",
+      "ambulance_id": "AMB-004",
+      "hospital": "Alice Ho Miu Ling Nethersole Hospital",
+      "ambulance_to_patient_minutes": 19.81,
+      "patient_to_hospital_minutes": 11.75,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "high",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 48.0,
+      "predicted_pressure_score_1h": 62.0,
+      "predicted_pressure_score_3h": 54.0,
+      "total_cost": 11.67,
+      "reason": "severity 3 balanced response time with current and predicted ED pressure"
+    },
+    {
+      "patient_id": "CALL-010",
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:36:00+08:00",
+      "ambulance_id": "AMB-018",
+      "hospital": "Alice Ho Miu Ling Nethersole Hospital",
+      "ambulance_to_patient_minutes": 12.82,
+      "patient_to_hospital_minutes": 12.0,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "high",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 48.0,
+      "predicted_pressure_score_1h": 62.0,
+      "predicted_pressure_score_3h": 54.0,
+      "total_cost": 9.64,
+      "reason": "severity 3 balanced response time with current and predicted ED pressure"
+    },
+    {
+      "patient_id": "CALL-002",
+      "severity": 2,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T10:10:00+08:00",
+      "ambulance_id": "AMB-011",
+      "hospital": "North Lantau Hospital",
+      "ambulance_to_patient_minutes": 11.91,
+      "patient_to_hospital_minutes": 19.26,
+      "current_pressure_state": "low",
+      "predicted_pressure_state_1h": "moderate",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 26.0,
+      "predicted_pressure_score_1h": 34.0,
+      "predicted_pressure_score_3h": 38.0,
+      "total_cost": 8.87,
+      "reason": "lower severity allowed avoiding a more overloaded nearby hospital"
+    },
+    {
+      "patient_id": "CALL-009",
+      "severity": 1,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T09:54:00+08:00",
+      "ambulance_id": "AMB-003",
+      "hospital": "Tseung Kwan O Hospital",
+      "ambulance_to_patient_minutes": 3.7,
+      "patient_to_hospital_minutes": 3.68,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "high",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 59.0,
+      "predicted_pressure_score_1h": 68.0,
+      "predicted_pressure_score_3h": 62.0,
+      "total_cost": 5.44,
+      "reason": "lower severity balanced travel time against overflow avoidance"
+    },
+    {
+      "patient_id": "CALL-007",
+      "severity": 1,
+      "complaint": "ankle injury",
+      "call_time": "2026-06-07T10:05:00+08:00",
+      "ambulance_id": "AMB-017",
+      "hospital": "Ruttonjee Hospital",
+      "ambulance_to_patient_minutes": 6.15,
+      "patient_to_hospital_minutes": 9.17,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "moderate",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 46.0,
+      "predicted_pressure_score_1h": 55.0,
+      "predicted_pressure_score_3h": 49.0,
+      "total_cost": 6.06,
+      "reason": "lower severity allowed avoiding a more overloaded nearby hospital"
+    },
+    {
+      "patient_id": "CALL-001",
+      "severity": 1,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T10:25:00+08:00",
+      "ambulance_id": "AMB-008",
+      "hospital": "Alice Ho Miu Ling Nethersole Hospital",
+      "ambulance_to_patient_minutes": 25.8,
+      "patient_to_hospital_minutes": 1.17,
+      "current_pressure_state": "moderate",
+      "predicted_pressure_state_1h": "high",
+      "predicted_pressure_state_3h": "moderate",
+      "current_pressure_score": 48.0,
+      "predicted_pressure_score_1h": 62.0,
+      "predicted_pressure_score_3h": 54.0,
+      "total_cost": 7.71,
+      "reason": "lower severity balanced travel time against overflow avoidance"
+    }
+  ],
+  "unassigned_patients": [],
+  "summary": {
+    "patients": 10,
+    "ambulances": 20,
+    "assigned": 10,
+    "unassigned": 0,
+    "average_ambulance_to_patient_minutes": 11.24,
+    "average_patient_to_hospital_minutes": 7.31,
+    "average_pressure_score": 49.0
+  },
+  "generated_at_utc": "2026-06-07T01:52:00+00:00",
+  "seed": 797120662,
+  "speed_kmh": 35.0,
+  "max_severity_5_hospital_travel_minutes": 20.0
+}

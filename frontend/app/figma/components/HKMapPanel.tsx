@@ -5,11 +5,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Layers, X, ChevronLeft, ChevronRight, Navigation2,
   Plus, Minus, Eye, Activity,
-  Compass, LocateFixed, Flame,
+  Compass, LocateFixed, Flame, Ambulance, Loader2, Route,
 } from 'lucide-react';
 import { hkAmbulances, hkIncidents, streetViewScenes, type HKIncident, type StreetViewScene } from '../data/hkData';
 import { useForecast, type HospitalForecast, type PressureState } from '../hooks/useForecast';
+import { useRoutingSimulation, type RoutingAssignment } from '../hooks/useRoutingSimulation';
 import { HOSPITAL_LOCATIONS } from '../data/hospitalLocations';
+import { pressureStateColor, pressureStateLabel } from '../pressureDisplay';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
@@ -33,9 +35,18 @@ const HK = {
 const STATE_COLOR: Record<PressureState, string> = {
   critical: HK.red,
   high:     HK.orange,
-  moderate: HK.yellow,
-  low:      HK.cyan,
+  moderate: HK.blue,
+  low:      HK.blue,
 };
+
+const SIMULATION_STAGE_MS = {
+  show_incidents: 1800,
+  show_matching: 3800,
+  show_assigned: 6800,
+} as const;
+
+const AMBULANCE_TRAVEL_MS = 3000;
+const AMBULANCE_TRAVEL_TICK_MS = 100;
 
 interface MapHospital {
   name: string;
@@ -50,12 +61,12 @@ interface MapHospital {
 
 function pressureToRGBA(minutes: number): [number, number, number, number] {
   const stops: [number, number, number, number, number][] = [
-    [   0,   0, 163, 224, 130 ],
-    [  30,   0, 205, 145, 136 ],
-    [  60, 255, 209,   0, 142 ],
-    [ 120, 243, 100,   0, 150 ],
-    [ 180, 235,  22,  10, 156 ],
-    [ 240, 230,   0,  18, 162 ],
+    [   0,   0, 114, 206, 128 ],
+    [  60,   0, 114, 206, 144 ],
+    [  90, 243, 152,   0, 152 ],
+    [ 120, 243, 152,   0, 160 ],
+    [ 180, 230,   0,  18, 168 ],
+    [ 240, 230,   0,  18, 176 ],
   ];
   const t = Math.max(0, Math.min(240, minutes));
   for (let i = 0; i < stops.length - 1; i++) {
@@ -129,57 +140,21 @@ function districtLabelIcon(en: string, size: string) {
 
 // ─── Map marker icons ─────────────────────────────────────────────────────────
 //
-// Visual hierarchy (weather-alert aura style):
-//   low      → small, muted, no aura
-//   moderate → normal size, soft inner glow
-//   high     → larger marker, breathing aura glow (soft blob, no hard ring)
-//   critical → largest, strong aura + two expanding diffuse waves (urgent feel)
-//
-// The "aura" is a box-shadow glow on a circular div — much softer than a hard
-// border ring. Animations use scale+opacity to mimic weather-intensity rings.
-// CSS keyframes are injected once into <head> (see useEffect in component).
+// Hospital markers intentionally keep the same size, cross glyph, and glow
+// structure so every site reads consistently. Pressure is communicated by
+// color, not by changing hospital marker geometry.
 
 function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
   const c = STATE_COLOR[state];
   const sel = selected;
-
   const cfg = {
-    low: {
-      outer: 28, marker: 22, bw: '1.5px', svgSize: 10,
-      bodyStyle: `opacity:0.60;border-color:${c}60;background:${HK.surface}cc;box-shadow:0 0 4px ${c}25;`,
-      aura: '',
-    },
-    moderate: {
-      outer: 36, marker: 27, bw: '2px', svgSize: 12,
-      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 12px ${c}55,0 1px 4px #0007;`,
-      aura: '',
-    },
-    high: {
-      outer: 58, marker: 32, bw: '2.5px', svgSize: 14,
-      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 20px ${c}80,0 2px 8px #0009;`,
-      aura: `
-        <div style="position:absolute;width:54px;height:54px;border-radius:50%;
-          box-shadow:0 0 22px 10px ${c}45;pointer-events:none;
-          animation:fg-aura-breathe 3s ease-in-out infinite;"></div>
-      `,
-    },
-    critical: {
-      outer: 76, marker: 36, bw: '3px', svgSize: 16,
-      bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 28px ${c}95,0 2px 10px #000a;`,
-      aura: `
-        <div style="position:absolute;width:66px;height:66px;border-radius:50%;
-          box-shadow:0 0 32px 14px ${c}60;pointer-events:none;
-          animation:fg-aura-breathe 2.4s ease-in-out infinite;"></div>
-        <div style="position:absolute;width:66px;height:66px;border-radius:50%;
-          box-shadow:0 0 20px 8px ${c}40;pointer-events:none;
-          animation:fg-aura-expand 2.6s ease-out infinite;"></div>
-        <div style="position:absolute;width:66px;height:66px;border-radius:50%;
-          box-shadow:0 0 14px 5px ${c}25;pointer-events:none;
-          animation:fg-aura-expand 2.6s ease-out 1.3s infinite;"></div>
-      `,
-    },
-  }[state];
-
+    outer: 66,
+    marker: 34,
+    borderWidth: '2.5px',
+    svgSize: 15,
+    aura: 58,
+    bodyStyle: `border-color:${c};background:${HK.surface};box-shadow:0 0 22px ${c}80,0 2px 8px #0009;`,
+  };
   const half = cfg.outer / 2;
   const selStyle = sel
     ? `transform:scale(1.18);box-shadow:0 0 0 2px ${c},0 0 26px ${c}95,0 2px 10px #000a !important;`
@@ -191,11 +166,16 @@ function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
     iconAnchor: [half, half],
     html: `
       <div style="position:relative;width:${cfg.outer}px;height:${cfg.outer}px;display:flex;align-items:center;justify-content:center;">
-        ${cfg.aura}
+        <div style="position:absolute;width:${cfg.aura}px;height:${cfg.aura}px;border-radius:50%;
+          box-shadow:0 0 24px 10px ${c}48;pointer-events:none;
+          animation:fg-aura-breathe 3.2s ease-in-out infinite;"></div>
+        <div style="position:absolute;width:${cfg.aura}px;height:${cfg.aura}px;border-radius:50%;
+          box-shadow:0 0 16px 6px ${c}30;pointer-events:none;
+          animation:fg-aura-expand 3s ease-out infinite;"></div>
         <div style="
           position:relative;z-index:1;
           width:${cfg.marker}px;height:${cfg.marker}px;
-          border:${cfg.bw} solid;
+          border:${cfg.borderWidth} solid;
           border-radius:50%;
           display:flex;align-items:center;justify-content:center;
           cursor:pointer;transition:transform .15s;
@@ -217,13 +197,25 @@ function hospitalIcon(state: PressureState, selected: boolean): L.DivIcon {
 const STREET_VIEW_ENABLED = false;
 
 function ambulanceIcon(status: string, selected: boolean) {
-  const c = status === 'Available' ? HK.green : status === 'En route' ? HK.blue : status === 'Transporting' ? HK.purple : HK.muted;
+  const isAtHospital = status === 'At hospital';
+  const c =
+    status === 'Available' ? HK.green
+      : status === 'En route' ? HK.blue
+      : status === 'Transporting' ? HK.purple
+      : status === 'At hospital' ? HK.orange
+      : HK.muted;
   return L.divIcon({
     className: '',
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    html: `<div style="width:28px;height:28px;background:${HK.surface};border:2px solid ${c};border-radius:5px;display:flex;align-items:center;justify-content:center;${selected ? `transform:scale(1.2);box-shadow:0 0 0 2px ${c}50;` : ''}cursor:pointer;">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
+    html: `<div style="width:20px;height:20px;background:${isAtHospital ? `${c}18` : HK.surface};border:1.6px solid ${c};border-radius:5px;display:flex;align-items:center;justify-content:center;${selected ? `transform:scale(1.15);box-shadow:0 0 0 2px ${c}40;` : ''}cursor:pointer;box-shadow:${isAtHospital ? `0 0 9px ${c}42` : `0 0 5px ${c}24`};">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${isAtHospital ? '1.9' : '2.0'}" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="1.5" y="4.5" width="13.5" height="10.5" rx="1.8"/>
+        <path d="M15 8h3.5l3 3v4H15"/>
+        <circle cx="6" cy="17.5" r="1.8"/>
+        <circle cx="18.2" cy="17.5" r="1.8"/>
+        ${isAtHospital ? `<path d="M8.5 7.4v5.2M5.9 10h5.2" stroke="#F8FAFC" stroke-width="2.4"/>` : ''}
+      </svg>
     </div>`,
   });
 }
@@ -233,12 +225,70 @@ function incidentIcon(severity: string, selected: boolean) {
   const pulse = severity === 'Critical' ? 'animation:pulse 1.4s infinite;' : '';
   return L.divIcon({
     className: '',
-    iconSize: [32, 32],
-    iconAnchor: [16, 16],
-    html: `<div style="width:32px;height:32px;background:${c}22;border:2px solid ${c};border-radius:50%;display:flex;align-items:center;justify-content:center;${selected ? `transform:scale(1.2);box-shadow:0 0 0 4px ${c}40;` : ''}cursor:pointer;${pulse}">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="${c}" stroke="${c}" stroke-width="1"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13" stroke="white" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="17" x2="12.01" y2="17" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    html: `<div style="width:34px;height:34px;background:${c}20;border:2px solid ${c};border-radius:50%;display:flex;align-items:center;justify-content:center;${selected ? `transform:scale(1.2);box-shadow:0 0 0 4px ${c}40;` : ''}cursor:pointer;${pulse}box-shadow:0 0 12px ${c}40;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="7" r="3.2"/>
+        <path d="M6.5 20c0-3.4 2.7-6.2 6-6.2s6 2.8 6 6.2"/>
+      </svg>
     </div>`,
   });
+}
+
+function simulationSeverityLabel(severity: number): 'Critical' | 'High' | 'Moderate' {
+  if (severity >= 5) return 'Critical';
+  if (severity >= 4) return 'High';
+  return 'Moderate';
+}
+
+function assignedAmbulancePosition(
+  hospital: { lat: number; lng: number },
+  index: number,
+  total: number,
+): { lat: number; lng: number } {
+  const slotsPerRing = 6;
+  const ring = Math.floor(index / slotsPerRing);
+  const indexInRing = index % slotsPerRing;
+  const ringCount = Math.min(slotsPerRing, Math.max(1, total - ring * slotsPerRing));
+  const angle = (-Math.PI / 2) + (indexInRing / ringCount) * Math.PI * 2;
+  const radius = 0.0032 + ring * 0.0019;
+  const latScale = 0.88;
+
+  return {
+    lat: hospital.lat + Math.cos(angle) * radius * latScale,
+    lng: hospital.lng + Math.sin(angle) * radius,
+  };
+}
+
+function interpolatePosition(
+  start: { lat: number; lng: number },
+  end: { lat: number; lng: number },
+  progress: number,
+): { lat: number; lng: number } {
+  return {
+    lat: start.lat + (end.lat - start.lat) * progress,
+    lng: start.lng + (end.lng - start.lng) * progress,
+  };
+}
+
+function animatedAmbulancePosition(
+  ambulance: { lat: number; lng: number },
+  patient: { lat: number; lng: number },
+  destination: { lat: number; lng: number },
+  progress: number,
+): { lat: number; lng: number } {
+  const pickupPhaseShare = 0.4;
+
+  if (progress <= pickupPhaseShare) {
+    return interpolatePosition(ambulance, patient, progress / pickupPhaseShare);
+  }
+
+  return interpolatePosition(
+    patient,
+    destination,
+    (progress - pickupPhaseShare) / (1 - pickupPhaseShare),
+  );
 }
 
 // ─── Street View helpers — preserved, gated by STREET_VIEW_ENABLED flag ─────────
@@ -319,9 +369,8 @@ function StreetViewPanel({ scene, onClose }: { scene: StreetViewScene; onClose: 
 // ─── Hospital card (real forecast data) ───────────────────────────────────────
 function HospitalCard({ hosp, onClose }: { hosp: MapHospital; onClose: () => void }) {
   const f = hosp.forecast;
-  const c = STATE_COLOR[f.current.state];
+  const c = pressureStateColor(f.current.state);
   const horizonKeys = Object.keys(f.forecasts);
-  const STATE_LABEL: Record<PressureState, string> = { low: 'LOW', moderate: 'MODERATE', high: 'HIGH', critical: 'CRITICAL' };
 
   return (
     <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 14 }}
@@ -339,7 +388,7 @@ function HospitalCard({ hosp, onClose }: { hosp: MapHospital; onClose: () => voi
         <div className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded border mb-3"
           style={{ color: c, borderColor: `${c}50`, background: `${c}15` }}>
           <Activity className="w-3 h-3" />
-          ED Pressure: {STATE_LABEL[f.current.state]}
+          ED Pressure: {pressureStateLabel(f.current.state)}
         </div>
 
         {/* Current value */}
@@ -356,7 +405,7 @@ function HospitalCard({ hosp, onClose }: { hosp: MapHospital; onClose: () => voi
           <div className="space-y-2 mb-3">
             {horizonKeys.map(key => {
               const fh = f.forecasts[key];
-              const fc = STATE_COLOR[fh.predicted_state];
+              const fc = pressureStateColor(fh.predicted_state);
               const trendCfg = {
                 rising:  { icon: '↑', color: HK.red,    text: 'Rising'  },
                 falling: { icon: '↓', color: '#00A3E0',  text: 'Falling' },
@@ -371,7 +420,7 @@ function HospitalCard({ hosp, onClose }: { hosp: MapHospital; onClose: () => voi
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span className="text-[12px] font-mono font-bold" style={{ color: fc }}>{fh.predicted_minutes} min</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold" style={{ background: `${fc}20`, color: fc }}>{STATE_LABEL[fh.predicted_state]}</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold" style={{ background: `${fc}20`, color: fc }}>{pressureStateLabel(fh.predicted_state)}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -447,6 +496,9 @@ function LayerPanel({ layers, onChange, onClose }: { layers: MapLayers; onChange
   const toggle = (k: keyof MapLayers) => onChange({ ...layers, [k]: !layers[k] });
   const items: { key: keyof MapLayers; label: string; color: string }[] = [
     { key: 'hospitals',      label: 'Hospital markers',  color: HK.green },
+    { key: 'ambulances',     label: 'Ambulances',        color: HK.blue  },
+    { key: 'incidents',      label: 'Patient calls',     color: HK.orange },
+    { key: 'routes',         label: 'Routes',            color: HK.yellow },
     { key: 'districtLabels', label: 'District labels',   color: HK.cyan  },
   ];
   return (
@@ -491,6 +543,8 @@ interface HKMapPanelProps { tileMode?: 'dark' | 'satellite'; }
 
 export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
   const { data: forecast, justUpdated, secondsSinceUpdate } = useForecast(30_000);
+  const routingSimulation = useRoutingSimulation();
+  const [simulationPhase, setSimulationPhase] = useState<'idle' | 'clusters' | 'incidents' | 'matching' | 'assigned'>('idle');
 
   // Build map hospitals from real forecast + known locations
   const mapHospitals: MapHospital[] = React.useMemo(() => {
@@ -503,6 +557,45 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
       })
       .filter(Boolean) as MapHospital[];
   }, [forecast]);
+
+  const simulationHospitalByName = React.useMemo(() => {
+    const pairs = (routingSimulation.data?.hospitals ?? []).map((hospital) => [hospital.hospital, hospital] as const);
+    return new Map(pairs);
+  }, [routingSimulation.data]);
+
+  const simulationPatientById = React.useMemo(() => {
+    const pairs = (routingSimulation.data?.patients ?? []).map((patient) => [patient.patient_id, patient] as const);
+    return new Map(pairs);
+  }, [routingSimulation.data]);
+
+  const simulationAssignmentByAmbulance = React.useMemo(() => {
+    const pairs = (routingSimulation.data?.assignments ?? []).map((assignment) => [assignment.ambulance_id, assignment] as const);
+    return new Map(pairs);
+  }, [routingSimulation.data]);
+
+  const assignedAmbulancePositions = React.useMemo(() => {
+    const grouped = new Map<string, RoutingAssignment[]>();
+
+    for (const assignment of routingSimulation.data?.assignments ?? []) {
+      const bucket = grouped.get(assignment.hospital) ?? [];
+      bucket.push(assignment);
+      grouped.set(assignment.hospital, bucket);
+    }
+
+    const positions = new Map<string, { lat: number; lng: number }>();
+    for (const [hospitalName, assignments] of grouped.entries()) {
+      const hospital = simulationHospitalByName.get(hospitalName);
+      if (!hospital) continue;
+      assignments.forEach((assignment, index) => {
+        positions.set(
+          assignment.ambulance_id,
+          assignedAmbulancePosition(hospital, index, assignments.length),
+        );
+      });
+    }
+
+    return positions;
+  }, [routingSimulation.data, simulationHospitalByName]);
 
   const containerRef   = useRef<HTMLDivElement>(null);
   const mapRef         = useRef<L.Map | null>(null);
@@ -532,9 +625,98 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
   });
   const [zoom, setZoom]               = useState(13);
   const [ready, setReady]             = useState(false);
+  const [simulationVisible, setSimulationVisible] = useState(false);
+  const [transportProgress, setTransportProgress] = useState(0);
+  const runRequestRef = useRef(0);
+  const phaseTimeoutsRef = useRef<number[]>([]);
+  const transportTimerRef = useRef<number | null>(null);
 
   const selectedHosp = selected?.kind === 'hospital' ? mapHospitals.find(h => h.name === selected.name) : null;
   const selectedInc  = selected?.kind === 'incident'  ? hkIncidents.find(i => i.id === selected.id) : null;
+  const clearPhaseTimers = useCallback(() => {
+    for (const timeout of phaseTimeoutsRef.current) {
+      window.clearTimeout(timeout);
+    }
+    phaseTimeoutsRef.current = [];
+  }, []);
+
+  const clearTransportTimer = useCallback(() => {
+    if (transportTimerRef.current !== null) {
+      window.clearInterval(transportTimerRef.current);
+      transportTimerRef.current = null;
+    }
+  }, []);
+
+  const stopSimulation = useCallback(() => {
+    runRequestRef.current += 1;
+    clearPhaseTimers();
+    clearTransportTimer();
+    setSimulationVisible(false);
+    setSimulationPhase('idle');
+    setTransportProgress(0);
+  }, [clearPhaseTimers, clearTransportTimer]);
+
+  const runSimulation = useCallback(async () => {
+    const requestId = runRequestRef.current + 1;
+    runRequestRef.current = requestId;
+    clearPhaseTimers();
+    clearTransportTimer();
+    setSimulationVisible(false);
+    setSimulationPhase('idle');
+    setTransportProgress(0);
+    try {
+      await routingSimulation.runSimulation({ ambulances: 20, patients: 10 });
+      if (runRequestRef.current === requestId) {
+        setSimulationVisible(true);
+        setSimulationPhase('clusters');
+        phaseTimeoutsRef.current = [
+          window.setTimeout(() => setSimulationPhase('incidents'), SIMULATION_STAGE_MS.show_incidents),
+          window.setTimeout(() => setSimulationPhase('matching'), SIMULATION_STAGE_MS.show_matching),
+          window.setTimeout(() => setSimulationPhase('assigned'), SIMULATION_STAGE_MS.show_assigned),
+        ];
+      }
+    } catch {
+      // The hook already stores the error state for the UI.
+    }
+  }, [clearPhaseTimers, clearTransportTimer, routingSimulation]);
+
+  useEffect(() => {
+    return () => {
+      clearPhaseTimers();
+      clearTransportTimer();
+    };
+  }, [clearPhaseTimers, clearTransportTimer]);
+
+  useEffect(() => {
+    clearTransportTimer();
+
+    if (simulationPhase !== 'assigned' || !simulationVisible || !routingSimulation.data) {
+      if (simulationPhase !== 'assigned') {
+        setTransportProgress(0);
+      }
+      return;
+    }
+
+    const startedAt = performance.now();
+    setTransportProgress(0);
+
+    transportTimerRef.current = window.setInterval(() => {
+      const elapsed = performance.now() - startedAt;
+      const nextProgress = Math.min(1, elapsed / AMBULANCE_TRAVEL_MS);
+      setTransportProgress(nextProgress);
+      if (nextProgress >= 1) {
+        clearTransportTimer();
+      }
+    }, AMBULANCE_TRAVEL_TICK_MS);
+
+    return clearTransportTimer;
+  }, [
+    clearTransportTimer,
+    routingSimulation.data,
+    routingSimulation.runNonce,
+    simulationPhase,
+    simulationVisible,
+  ]);
 
   // Heatmap is always enabled — not a user toggle
   useEffect(() => { heatEnabledRef.current = true; }, []);
@@ -670,22 +852,100 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
     linesRef.current.forEach(l => l.remove());   linesRef.current   = [];
 
     if (layers.hospitals) {
-      // zIndexOffset reflects pressure: critical hospitals stack on top of lower ones
-      const zByState: Record<PressureState, number> = { low: 100, moderate: 200, high: 350, critical: 500 };
       for (const h of mapHospitals) {
         const sel = selected?.kind === 'hospital' && selected.name === h.name;
         markersRef.current.push(
           L.marker([h.lat, h.lng], {
             icon: hospitalIcon(h.forecast.current.state, sel),
-            zIndexOffset: zByState[h.forecast.current.state],
+            zIndexOffset: sel ? 1040 : 980,
           })
             .addTo(map)
             .on('click', () => setSelected(s => s?.kind === 'hospital' && s.name === h.name ? null : { kind: 'hospital', name: h.name }))
         );
       }
     }
-    // Ambulances: kept in hkData.ts for future routing simulation — not rendered now
-    // Incidents:  kept in hkData.ts for future routing simulation — not rendered now
+    if (layers.ambulances && simulationVisible && routingSimulation.data) {
+      for (const ambulance of routingSimulation.data.ambulances) {
+        const assignment = simulationAssignmentByAmbulance.get(ambulance.ambulance_id);
+        const patient = assignment ? simulationPatientById.get(assignment.patient_id) : null;
+        const parkedPosition = assignment ? assignedAmbulancePositions.get(ambulance.ambulance_id) : null;
+        const isTransporting = Boolean(
+          assignment &&
+          patient &&
+          parkedPosition &&
+          simulationPhase === 'assigned' &&
+          transportProgress < 1,
+        );
+        const status = !assignment
+          ? 'Available'
+          : isTransporting
+            ? 'Transporting'
+            : simulationPhase === 'assigned'
+            ? 'At hospital'
+            : simulationPhase === 'matching'
+              ? 'En route'
+              : 'Available';
+        const animatedPosition = assignment && patient && parkedPosition && simulationPhase === 'assigned'
+          ? animatedAmbulancePosition(ambulance, patient, parkedPosition, transportProgress)
+          : null;
+        const lat = animatedPosition?.lat ?? ambulance.lat;
+        const lng = animatedPosition?.lng ?? ambulance.lng;
+        markersRef.current.push(
+          L.marker([lat, lng], {
+            icon: ambulanceIcon(status, false),
+            zIndexOffset: simulationPhase === 'assigned' ? 760 : 360,
+          })
+            .addTo(map)
+            .bindTooltip(`${ambulance.ambulance_id} · ${status}`, { direction: 'top', offset: [0, -10] })
+        );
+      }
+    }
+
+    if (layers.incidents && simulationVisible && routingSimulation.data && simulationPhase !== 'clusters') {
+      for (const patient of routingSimulation.data.patients) {
+        const severityLabel = simulationSeverityLabel(patient.severity);
+        markersRef.current.push(
+          L.marker([patient.lat, patient.lng], {
+            icon: incidentIcon(severityLabel, false),
+            zIndexOffset: 280,
+          })
+            .addTo(map)
+            .bindTooltip(`${patient.patient_id} · severity ${patient.severity} · ${patient.complaint}`, { direction: 'top', offset: [0, -10] })
+        );
+      }
+    }
+
+    if (layers.routes && simulationVisible && routingSimulation.data && (simulationPhase === 'matching' || simulationPhase === 'assigned')) {
+      for (const assignment of routingSimulation.data.assignments) {
+        const ambulance = routingSimulation.data.ambulances.find((item) => item.ambulance_id === assignment.ambulance_id);
+        const patient = simulationPatientById.get(assignment.patient_id);
+        const hospital = simulationHospitalByName.get(assignment.hospital);
+        if (!ambulance || !patient || !hospital) continue;
+
+        linesRef.current.push(
+          L.polyline(
+            [[ambulance.lat, ambulance.lng], [patient.lat, patient.lng]],
+            {
+              color: assignment.severity >= 4 ? HK.blue : '#93C5FD',
+              weight: assignment.severity >= 4 ? 2.5 : 2,
+              opacity: simulationPhase === 'matching' ? 0.92 : 0.42,
+              dashArray: '6 6',
+            }
+          ).addTo(map)
+        );
+
+        linesRef.current.push(
+          L.polyline(
+            [[patient.lat, patient.lng], [hospital.lat, hospital.lng]],
+            {
+              color: pressureStateColor((assignment.predicted_pressure_state_1h as PressureState) ?? 'moderate'),
+              weight: assignment.severity >= 4 ? 3.5 : 2.75,
+              opacity: simulationPhase === 'matching' ? 0.7 : 0.95,
+            }
+          ).addTo(map)
+        );
+      }
+    }
 
     // Street view dots — gated; re-enable by setting STREET_VIEW_ENABLED = true
     if (STREET_VIEW_ENABLED /* && !svMode */) {
@@ -697,7 +957,23 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
         );
       } */
     }
-  }, [ready, layers.hospitals, selected, mapHospitals]);
+  }, [
+    ready,
+    layers.hospitals,
+    layers.ambulances,
+    layers.incidents,
+    layers.routes,
+    selected,
+    mapHospitals,
+    routingSimulation.data,
+    assignedAmbulancePositions,
+    simulationAssignmentByAmbulance,
+    simulationHospitalByName,
+    simulationPatientById,
+    simulationPhase,
+    simulationVisible,
+    transportProgress,
+  ]);
 
   // ── District labels ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -730,6 +1006,13 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
   const critCount  = mapHospitals.filter(h => h.forecast.current.state === 'critical').length;
   const highCount  = mapHospitals.filter(h => h.forecast.current.state === 'high').length;
   const stableCount = mapHospitals.length - critCount - highCount;
+  const simulationSummary = routingSimulation.data?.summary ?? null;
+  const simulationPhaseText =
+    simulationPhase === 'clusters' ? 'Staging ambulances'
+      : simulationPhase === 'incidents' ? 'Generating incidents'
+      : simulationPhase === 'matching' ? 'Matching routes'
+      : simulationPhase === 'assigned' ? (transportProgress < 1 ? 'Transporting to hospitals' : 'Simulation active')
+      : 'Simulation idle';
 
   return (
     <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: HK.bg, minHeight: 0 }}>
@@ -782,7 +1065,7 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
             {[
               { val: critCount,   label: 'Critical',  sub: '>120 min wait',  color: HK.red    },
               { val: highCount,   label: 'High',      sub: '60–120 min',     color: HK.orange },
-              { val: stableCount, label: 'Moderate',  sub: 'under 60 min',   color: HK.cyan   },
+              { val: stableCount, label: 'Moderate',  sub: 'under 60 min',   color: HK.blue   },
             ].map(({ val, label, sub, color }, i) => (
               <React.Fragment key={label}>
                 {i > 0 && <div className="h-8 w-px" style={{ background: HK.border2 }} />}
@@ -824,7 +1107,7 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
               .slice()
               .sort((a, b) => b.forecast.current.minutes - a.forecast.current.minutes)
               .map(h => {
-                const c = STATE_COLOR[h.forecast.current.state];
+                const c = pressureStateColor(h.forecast.current.state);
                 return (
                   <button key={h.name} onClick={() => { flyTo(h.lat, h.lng, 16); setSelected({ kind: 'hospital', name: h.name }); }}
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-white/5"
@@ -835,6 +1118,79 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
                   </button>
                 );
               })}
+          </div>
+        </div>
+
+        <div className="rounded-xl shadow-lg overflow-hidden"
+          style={{ background: `${HK.surface}F0`, border: `1px solid ${HK.border2}`, backdropFilter: 'blur(16px)' }}>
+          <div className="px-3 py-2" style={{ borderBottom: `1px solid ${HK.border}` }}>
+            <div className="flex items-center gap-2">
+              <Ambulance className="w-4 h-4" style={{ color: HK.blue }} />
+              <span className="text-[9px] font-semibold uppercase tracking-widest" style={{ color: HK.muted }}>
+                Ambulance Simulation
+              </span>
+            </div>
+          </div>
+          <div className="p-3">
+            <div className="flex gap-2">
+              <button
+                onClick={() => { void runSimulation(); }}
+                disabled={routingSimulation.isRunning}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors disabled:opacity-70"
+                style={{
+                  background: routingSimulation.isRunning ? `${HK.blue}70` : `${HK.blue}`,
+                  color: '#F8FAFC',
+                  border: `1px solid ${HK.blue}`,
+                }}
+              >
+                {routingSimulation.isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Route className="w-4 h-4" />}
+                {routingSimulation.isRunning ? 'Running…' : 'Run Simulation'}
+              </button>
+
+              <button
+                onClick={stopSimulation}
+                disabled={!simulationVisible && !routingSimulation.isRunning}
+                className="flex-1 flex items-center justify-center rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors disabled:opacity-50"
+                style={{
+                  background: `${HK.surface}`,
+                  color: simulationVisible || routingSimulation.isRunning ? HK.text : HK.muted,
+                  border: `1px solid ${simulationVisible || routingSimulation.isRunning ? HK.border2 : HK.border}`,
+                }}
+              >
+                Stop Simulation
+              </button>
+            </div>
+
+            {routingSimulation.error && (
+              <div className="mt-2 rounded-lg px-2.5 py-2 text-[10px]"
+                style={{ background: `${HK.red}15`, border: `1px solid ${HK.red}40`, color: '#FCA5A5' }}>
+                {routingSimulation.error}
+              </div>
+            )}
+
+            {simulationVisible && simulationSummary && (
+              <div className="mt-3 rounded-lg p-2.5" style={{ background: HK.bg, border: `1px solid ${HK.border}` }}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[9px] uppercase tracking-widest" style={{ color: HK.dim }}>
+                    {simulationPhaseText}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <div className="text-sm font-mono font-bold" style={{ color: HK.text }}>{simulationSummary.ambulances}</div>
+                    <div className="text-[8px]" style={{ color: HK.dim }}>Ambulances</div>
+                  </div>
+                  <div>
+                    <div className="text-sm font-mono font-bold" style={{ color: HK.text }}>{simulationSummary.patients}</div>
+                    <div className="text-[8px]" style={{ color: HK.dim }}>Calls</div>
+                  </div>
+                  <div>
+                    <div className="text-sm font-mono font-bold" style={{ color: HK.green }}>{simulationSummary.assigned}</div>
+                    <div className="text-[8px]" style={{ color: HK.dim }}>Assigned</div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -878,10 +1234,9 @@ export default function HKMapPanel({ tileMode = 'dark' }: HKMapPanelProps) {
         <div className="text-[8px] uppercase tracking-widest mb-1.5" style={{ color: HK.dim }}>ED pressure heatmap</div>
         <div className="flex items-center gap-2">
           {[
-            { label: 'Low\n<30m',      color: '#00A3E0' },
-            { label: 'Mod\n30–60m',    color: '#FFD100' },
-            { label: 'High\n60–120m',  color: '#F39800' },
-            { label: 'Crit\n>120m',    color: '#E60012' },
+            { label: 'Blue\n<60m',      color: HK.blue },
+            { label: 'Orange\n60–120m', color: HK.orange },
+            { label: 'Red\n>120m',      color: HK.red },
           ].map(({ label, color }) => (
             <div key={label} className="flex flex-col items-center gap-1">
               <div className="w-4 h-4 rounded" style={{ background: color, opacity: 0.85 }} />

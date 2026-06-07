@@ -29,6 +29,9 @@ import torch
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from .routing_service import run_routing_simulation
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
 REPO_ROOT    = Path(__file__).resolve().parents[2]
@@ -42,6 +45,11 @@ COMPARE_DIR    = REPO_ROOT / "data/processed/model_registry/boosted_tree_delta_v
 BASELINES_FILE = REPO_ROOT / "data/processed/ae_forecast_outputs/seasonal_baselines.json"
 TARGET         = "t3p95_minutes"
 REPLAY_INTERVAL = int(os.environ.get("REPLAY_INTERVAL", "20"))
+ROUTING_DATA_DIR = Path(__file__).resolve().parent / "data" / "routing"
+ROUTING_HOSPITALS_FILE = ROUTING_DATA_DIR / "hospital_coordinates.json"
+ROUTING_SCENARIO_FILE = ROUTING_DATA_DIR / "latest_scenario.json"
+ROUTING_ASSIGNMENTS_FILE = ROUTING_DATA_DIR / "latest_assignments.json"
+ROUTING_COORDINATES_FILE = ROUTING_DATA_DIR / "latest_coordinates_bundle.json"
 
 RAW_COLS = [
     "source_update_time", "hospital",
@@ -93,6 +101,19 @@ _ml_model_cache:   dict = {}
 _ml_device         = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 _ml_executor       = ThreadPoolExecutor(max_workers=1)
 _ml_ready          = False   # True once models are loaded
+
+def _load_json_file(path: Path, missing_detail: str) -> dict:
+    if not path.exists():
+        raise HTTPException(status_code=503, detail=missing_detail)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class RoutingSimulationRequest(BaseModel):
+    ambulances: int = Field(default=20, ge=1, le=200)
+    patients: int = Field(default=10, ge=1, le=100)
+    seed: int | None = None
+    speed_kmh: float = Field(default=35.0, gt=0.0, le=120.0)
+    max_severity_5_hospital_travel_minutes: float = Field(default=20.0, gt=1.0, le=120.0)
 
 
 # ─── Payload builder ──────────────────────────────────────────────────────────
@@ -428,3 +449,51 @@ def get_forecast_for_hospital(hospital: str):
 @app.get("/risk")
 def get_risk():
     return {"risk_level": "medium", "score": 62, "summary": "Placeholder."}
+
+
+@app.get("/routing/hospitals")
+def get_routing_hospitals():
+    """Real hospital coordinates for the routing map layer."""
+    return _load_json_file(
+        ROUTING_HOSPITALS_FILE,
+        "No routing hospital coordinates available yet. Run the routing simulation first.",
+    )
+
+
+@app.get("/routing/scenario")
+def get_routing_scenario():
+    """Latest simulated ambulances and patient-call coordinates."""
+    return _load_json_file(
+        ROUTING_SCENARIO_FILE,
+        "No routing scenario available yet. Run the routing simulation first.",
+    )
+
+
+@app.get("/routing/assignments")
+def get_routing_assignments():
+    """Latest simulated routing decisions and assignment metrics."""
+    return _load_json_file(
+        ROUTING_ASSIGNMENTS_FILE,
+        "No routing assignments available yet. Run the routing simulation first.",
+    )
+
+
+@app.get("/routing/coordinates")
+def get_routing_coordinates():
+    """Frontend-ready routing bundle with hospitals, ambulances, patients, and assignments."""
+    return _load_json_file(
+        ROUTING_COORDINATES_FILE,
+        "No routing coordinate bundle available yet. Run the routing simulation first.",
+    )
+
+
+@app.post("/routing/simulate")
+def post_routing_simulation(request: RoutingSimulationRequest):
+    """Generate a fresh simulated ambulance-routing scenario and persist it for the frontend."""
+    return run_routing_simulation(
+        ambulances=request.ambulances,
+        patients=request.patients,
+        seed=request.seed,
+        speed_kmh=request.speed_kmh,
+        max_severity_5_hospital_travel_minutes=request.max_severity_5_hospital_travel_minutes,
+    )

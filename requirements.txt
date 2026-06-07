@@ -1,0 +1,2 @@
+# Root convenience shim so installs work from the repo root.
+-r backend/requirements.txt

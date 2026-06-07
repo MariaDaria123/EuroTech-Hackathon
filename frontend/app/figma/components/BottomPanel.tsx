@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronUp, ChevronDown, Activity, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useForecast, type PressureState } from '../hooks/useForecast';
+import { pressureStateColor } from '../pressureDisplay';
 
 const HK = {
   bg:      '#0E141B',
@@ -15,10 +16,6 @@ const HK = {
   text:    '#CBD5E1',
   muted:   '#475569',
   dim:     '#334155',
-};
-
-const STATE_COLOR: Record<PressureState, string> = {
-  critical: HK.red, high: HK.orange, moderate: HK.yellow, low: HK.cyan,
 };
 
 function mean(vals: number[]): number {
@@ -52,6 +49,7 @@ export default function BottomPanel() {
   const meanH3 = h3key ? mean(hospitals.map(h => h.forecasts[h3key]?.predicted_minutes ?? h.current.minutes)) : null;
 
   const total = hospitals.length || 1;
+  const moderateCount = stateCounts.low + stateCounts.moderate;
 
   return (
     <div
@@ -101,15 +99,17 @@ export default function BottomPanel() {
               <div className="text-[9px] font-semibold uppercase tracking-widest mb-0.5" style={{ color: HK.dim }}>
                 Current Pressure Distribution
               </div>
-              {(['critical', 'high', 'moderate', 'low'] as PressureState[]).map(state => {
-                const count = stateCounts[state];
+              {[
+                { label: 'critical', count: stateCounts.critical, color: pressureStateColor('critical') },
+                { label: 'high', count: stateCounts.high, color: pressureStateColor('high') },
+                { label: 'moderate', count: moderateCount, color: pressureStateColor('moderate') },
+              ].map(({ label, count, color }) => {
                 const pct   = (count / total) * 100;
-                const c     = STATE_COLOR[state];
                 return (
-                  <div key={state} className="flex items-center gap-2">
-                    <span className="text-[9px] w-14 text-right font-mono capitalize" style={{ color: c }}>{state}</span>
+                  <div key={label} className="flex items-center gap-2">
+                    <span className="text-[9px] w-14 text-right font-mono capitalize" style={{ color }}>{label}</span>
                     <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: HK.border2 }}>
-                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: c }} />
+                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
                     </div>
                     <span className="text-[9px] font-mono w-5" style={{ color: HK.muted }}>{count}</span>
                   </div>
@@ -125,7 +125,7 @@ export default function BottomPanel() {
                 h3key && meanH3 !== null ? { label: `+${h3key}`, val: meanH3, delta: meanH3 - meanCurrent } : null,
               ].filter(Boolean).map((item, i) => {
                 const { label, val, delta } = item!;
-                const c = val > 120 ? HK.red : val > 60 ? HK.orange : val > 30 ? HK.yellow : HK.cyan;
+                const c = val > 120 ? HK.red : val > 60 ? HK.orange : '#0072CE';
                 return (
                   <div key={label} className="flex flex-col items-center gap-1">
                     <span className="text-[9px] uppercase tracking-widest" style={{ color: HK.dim }}>{label}</span>

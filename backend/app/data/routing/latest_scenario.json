@@ -1,0 +1,246 @@
+{
+  "simulation": true,
+  "seed": 797120662,
+  "scenario_start_time": "2026-06-07T09:52:00+08:00",
+  "bounding_box": {
+    "min_lat": 22.2,
+    "max_lat": 22.53,
+    "min_lng": 113.9,
+    "max_lng": 114.3
+  },
+  "ambulances": [
+    {
+      "ambulance_id": "AMB-001",
+      "lat": 22.44186,
+      "lng": 114.00372,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-002",
+      "lat": 22.27611,
+      "lng": 114.13424,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-003",
+      "lat": 22.3277,
+      "lng": 114.23101,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-004",
+      "lat": 22.44467,
+      "lng": 114.02493,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-005",
+      "lat": 22.26423,
+      "lng": 114.1295,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-006",
+      "lat": 22.32344,
+      "lng": 114.21656,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-007",
+      "lat": 22.43973,
+      "lng": 114.01022,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-008",
+      "lat": 22.44641,
+      "lng": 114.02338,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-009",
+      "lat": 22.44474,
+      "lng": 114.0271,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-010",
+      "lat": 22.32092,
+      "lng": 114.23384,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-011",
+      "lat": 22.43111,
+      "lng": 114.01949,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    },
+    {
+      "ambulance_id": "AMB-012",
+      "lat": 22.27675,
+      "lng": 114.13822,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-013",
+      "lat": 22.32606,
+      "lng": 114.23064,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-014",
+      "lat": 22.3222,
+      "lng": 114.21651,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-015",
+      "lat": 22.27231,
+      "lng": 114.12333,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-016",
+      "lat": 22.26107,
+      "lng": 114.12682,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-017",
+      "lat": 22.32212,
+      "lng": 114.21625,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-018",
+      "lat": 22.33167,
+      "lng": 114.22512,
+      "occupied": false,
+      "cluster_origin_hospital": "United Christian Hospital"
+    },
+    {
+      "ambulance_id": "AMB-019",
+      "lat": 22.26183,
+      "lng": 114.13205,
+      "occupied": false,
+      "cluster_origin_hospital": "Queen Mary Hospital"
+    },
+    {
+      "ambulance_id": "AMB-020",
+      "lat": 22.43596,
+      "lng": 114.01324,
+      "occupied": false,
+      "cluster_origin_hospital": "Pok Oi Hospital"
+    }
+  ],
+  "patients": [
+    {
+      "patient_id": "CALL-001",
+      "lat": 22.45237,
+      "lng": 114.16968,
+      "severity": 1,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T10:25:00+08:00",
+      "land_zone": "Tai Po"
+    },
+    {
+      "patient_id": "CALL-002",
+      "lat": 22.38525,
+      "lng": 113.97356,
+      "severity": 2,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T10:10:00+08:00",
+      "land_zone": "Tuen Mun"
+    },
+    {
+      "patient_id": "CALL-003",
+      "lat": 22.26364,
+      "lng": 114.2458,
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:02:00+08:00",
+      "land_zone": "Chai Wan"
+    },
+    {
+      "patient_id": "CALL-004",
+      "lat": 22.2707,
+      "lng": 114.12939,
+      "severity": 5,
+      "complaint": "unconscious patient",
+      "call_time": "2026-06-07T10:03:00+08:00",
+      "land_zone": "Pok Fu Lam"
+    },
+    {
+      "patient_id": "CALL-005",
+      "lat": 22.37147,
+      "lng": 114.10805,
+      "severity": 4,
+      "complaint": "chest pain",
+      "call_time": "2026-06-07T10:16:00+08:00",
+      "land_zone": "Tsuen Wan"
+    },
+    {
+      "patient_id": "CALL-006",
+      "lat": 22.44313,
+      "lng": 114.0341,
+      "severity": 3,
+      "complaint": "abdominal pain",
+      "call_time": "2026-06-07T10:08:00+08:00",
+      "land_zone": "Yuen Long"
+    },
+    {
+      "patient_id": "CALL-007",
+      "lat": 22.32388,
+      "lng": 114.18144,
+      "severity": 1,
+      "complaint": "ankle injury",
+      "call_time": "2026-06-07T10:05:00+08:00",
+      "land_zone": "Mong Kok"
+    },
+    {
+      "patient_id": "CALL-008",
+      "lat": 22.4968,
+      "lng": 114.12222,
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:25:00+08:00",
+      "land_zone": "Sheung Shui"
+    },
+    {
+      "patient_id": "CALL-009",
+      "lat": 22.32583,
+      "lng": 114.25191,
+      "severity": 1,
+      "complaint": "mild fever",
+      "call_time": "2026-06-07T09:54:00+08:00",
+      "land_zone": "Tseung Kwan O"
+    },
+    {
+      "patient_id": "CALL-010",
+      "lat": 22.39098,
+      "lng": 114.19088,
+      "severity": 3,
+      "complaint": "shortness of breath",
+      "call_time": "2026-06-07T10:36:00+08:00",
+      "land_zone": "Sha Tin"
+    }
+  ],
+  "generated_at_utc": "2026-06-07T01:52:00+00:00"
+}
