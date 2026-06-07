@@ -30,6 +30,7 @@ data/raw/*
 !data/raw/ae_history_detailed.csv
 data/processed/*
 !data/processed/.gitkeep
+backend/app/data/routing/latest_*.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

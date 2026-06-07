@@ -9,8 +9,9 @@ Built for the **EuroTech × HKTE Hackathon 2026**.
 ## What it does
 
 1. **Replays 8 months of real HK A&E wait-time data** (Oct 2025 → Jun 2026) one 15-minute snapshot at a time.
-2. **Runs a trained GRU model** to forecast ED pressure per hospital at +1h and +3h.
-3. **Visualises current pressure + forecasts** on an interactive Hong Kong map with heatmap, hospital markers, and per-hospital cards.
+2. **Runs trained forecasting models** to estimate ED pressure per hospital at +1h and +3h.
+3. **Visualises current pressure + forecasts** on an interactive Hong Kong map with hospital markers, heatmap layers, and per-hospital cards.
+4. **Demonstrates simulated ambulance routing** using synthetic ambulances and incidents plus pressure-aware hospital assignment logic.
 
 See [`HONESTY.md`](HONESTY.md) for exactly what is real, what is simulated, and what we do not claim.
 
@@ -39,6 +40,9 @@ python3.12 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cd ..
+
+# Optional: install backend deps from repo root instead
+# pip install -r requirements.txt
 
 # 3. Frontend dependencies
 cd frontend
@@ -76,7 +80,7 @@ Then start the backend and frontend in two separate terminals (see Manual start 
 | Backend (FastAPI) | `uvicorn app.main:app` | http://127.0.0.1:8000 |
 | Frontend (Next.js) | `next dev` | http://localhost:3000 |
 
-The backend loads `data/raw/ae_history_detailed.csv` at startup, skips the model warmup window, then replays one 15-minute historical snapshot every **20 seconds** of real time. A background thread runs the GRU model on a staggered schedule:
+The backend loads `data/raw/ae_history_detailed.csv` at startup, skips the model warmup window, then replays one 15-minute historical snapshot every **20 seconds** of real time. A background thread runs the forecast pipeline on a staggered schedule:
 
 - **+1h forecast** — recomputed every 2 replay steps (~40 s real time)
 - **+3h forecast** — recomputed every 4 replay steps (~80 s real time)
@@ -109,29 +113,30 @@ npm run dev
 
 ## Project structure
 
+```text
+EuroTech-Hackathon/
+├── backend/       # FastAPI backend and routing endpoints
+├── frontend/      # Next.js frontend demo
+├── data/          # raw, processed, and synthetic data
+├── docs/          # project documentation
+├── scripts/       # training, evaluation, replay, and simulation scripts
+├── shared/        # shared schemas/types
+├── .env.example
+├── .gitignore
+├── requirements.txt
+└── README.md
 ```
-backend/
-  app/main.py          FastAPI — CSV replay + GRU inference + /forecast endpoint
-  requirements.txt
 
-frontend/
-  app/
-    figma/
-      components/      Dashboard, TopNav, LeftSidebar, HKMapPanel, BottomPanel
-      hooks/           useForecast.ts — polls /forecast every 30 s
-      data/            hospitalLocations.ts, hkData.ts (Layer 2 stubs)
+Key paths:
 
-scripts/
-  train_forecast_models.py         GRU/LSTM training
-  train_boosted_tree_*.py          BT delta + direction models
-  predict_live.py                  Live inference pipeline (imported by backend)
-  replay_history.py                Standalone historical replay (CLI alternative)
-  fetch_ae_live.py / history.py    HA feed fetchers
-
-data/
-  raw/ae_history_detailed.csv      ~400k rows, 18 hospitals, Oct 2025–Jun 2026
-  processed/model_registry/        Trained GRU + BT model artifacts (git-tracked)
-  processed/ae_forecast_outputs/   Seasonal baselines
+```text
+backend/app/main.py                    FastAPI replay + forecast API
+scripts/train_forecast_models.py       GRU/LSTM training
+scripts/train_boosted_tree_*.py        Boosted-tree forecasting variants
+scripts/routing_heuristic.py           Synthetic ambulance routing demo
+scripts/simulation_generator.py        Synthetic ambulance/incident generation
+data/raw/ae_history_detailed.csv       Historical A&E dataset
+data/processed/model_registry/         Trained model artifacts used by the demo
 ```
 
 ---
@@ -144,6 +149,7 @@ data/
 | `GET /forecast` | Full per-hospital forecast payload |
 | `GET /forecast/hospitals` | Hospital name list |
 | `GET /forecast/{hospital}` | Single-hospital forecast |
+| `GET /routing/coordinates` | Combined hospital, ambulance, incident, and assignment payload for the routing demo |
 
 ---
 
@@ -162,6 +168,14 @@ The backend picks the lower-std model per hospital per horizon (currently GRU wi
 
 ---
 
+## Data notes
+
+- `data/raw/ae_history_detailed.csv` is intentionally committed because the demo and training scripts depend on it.
+- Several processed forecasting/model output files are intentionally committed because they power the demo without retraining.
+- Runtime routing snapshots under `backend/app/data/routing/latest_*.json` are generated automatically and should not stay committed.
+
+---
+
 ## Honesty
 
-See [`HONESTY.md`](HONESTY.md). Short version: the wait-time data and models are real; the ambulance locations and routing simulation are not.
+See [`HONESTY.md`](HONESTY.md). Short version: the wait-time data and trained forecast models are real; the ambulance locations, incidents, and routing simulation are synthetic.
