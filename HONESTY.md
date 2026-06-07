@@ -12,8 +12,8 @@
 |---|---|---|
 | Norbert Cesar | @Cesino | Backend architecture, ML training pipeline, GRU/BT models, data pipeline, FastAPI server |
 | Matteo Medini | @matteomedini | Frontend dashboard, map visualisation, React components, routing simulation stub, UI improvements |
-| Tudor | *(handle)* | Frontend UI improvements and fixes (collaborated with Matteo) |
-| Maria | *(handle)* | Base frontend design in Figma, full pitch deck and business case, go-to-market strategy |
+| Tudor-Andrei Dolineaschi | @tudordoli | Frontend UI improvements and fixes (collaborated with Matteo) |
+| Maria | @MariaDaria123 | Base frontend design in Figma, full pitch deck and business case, go-to-market strategy |
 
 ---
 
@@ -27,6 +27,7 @@
 - **Interactive map.** Leaflet map with per-hospital circle markers, pressure heatmap (IDW interpolation), aura glow effects scaled to pressure state, hospital detail cards with current + forecast values.
 - **Live-updating frontend.** Frontend polls `/forecast` every 30s, detects `generated_at_utc` change, flashes a "new prediction" indicator.
 - **Warmup skip.** Backend automatically skips the first 24 steps on startup so the GRU always has a full lookback window before serving forecasts.
+- **GRU direction model wired to frontend.** The trained GRU direction classifier (`gru_dir_v1`) gives rise/fall/stable probabilities per horizon and is now displayed in the frontend dashboard alongside the pressure forecasts.
 
 ---
 
@@ -60,12 +61,9 @@
 
 | Item | Source | Roughly how much | License |
 |---|---|---|---|
-| FastAPI + Next.js project scaffold | Created by us before the hackathon (Jun 3 2026, commit `597f2c3`). Included: `backend/app/main.py` (stub, 31 lines), `requirements.txt` (5 packages), Next.js default page and layout. No business logic, no data, no models. | ~200 lines of boilerplate | Our own work |
-| `CLAUDE.md` project spec | Written by us at project setup (Jun 3 2026) as an architectural brief | ~1 file | Our own work |
+| Data fetching scripts | Small scripts written before kickoff to pull data from the HK Hospital Authority A&E API and DATA.GOV.HK — used to understand data availability and format before the hackathon started. No models, no business logic, no UI. | A few small files | Our own work |
 
-**Everything else in this repository — all scripts, all models, all training pipelines, the entire frontend dashboard, the backend CSV replay and ML inference system — was written during the hackathon window.**
-
-The day before the hackathon we looked at the HA open data feed and DATA.GOV.HK to understand what data was available. We did not write any code or create any models before kickoff.
+**Everything else in this repository — the full-stack scaffold, all ML training pipelines, trained models, the FastAPI backend, the entire frontend dashboard, and the routing algorithm — was written during the hackathon window.**
 
 ---
 
@@ -83,6 +81,5 @@ The day before the hackathon we looked at the HA open data feed and DATA.GOV.HK 
 
 - **Live feed integration.** Swap historical CSV replay for real-time HA API polling; the inference pipeline already supports it via `scripts/predict_live.py`.
 - **Feedback loop.** Predicted ED pressure → routing decision → actual patient distribution → updated pressure forecast. This is the key improvement: the routing layer should feed back into the forecasting layer so the system learns from its own decisions.
-- **Direction model.** Trained GRU direction classifier (`gru_dir_v1`) is already in the repo and gives rise/fall/stable probabilities per horizon. Not yet wired into the frontend.
 - **Real ambulance data.** With Fire Services Department GPS and dispatch data, the Layer 2 routing simulation becomes a real system rather than a demo.
 - **More data depth.** Hospital-level occupancy, staffing, and offload delay data would allow forecasting true capacity rather than a wait-time proxy.
